@@ -71,6 +71,9 @@ def run():
                 expect(page.locator(".nutrition-total strong")).to_have_text("30 g")
                 portion.fill("0")
                 expect(page.locator(".nutrition-total strong")).to_have_text("Indisponible")
+                page.goto(origin + "/assistant/")
+                page.get_by_role("button", name="Lire l’exemple local").click()
+                expect(page.get_by_text("Exemple local ·", exact=False)).to_contain_text("100")
                 assert not errors, errors
                 print(f"{width}px : {len(pages)} routes et parcours nutrition validés", flush=True)
                 page.close()
