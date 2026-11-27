@@ -1,10 +1,15 @@
 import { convertirEnMgDl, type GlucoseUnit } from '../glucoseUnits';
 
 export type Category = 'pompe' | 'capteur' | 'plateforme' | 'automatisation';
-export type Provider = { id: string; nom: string; categories: Category[]; documentation: string; capacites: string; autorisation: string };
+export type Provider = { id: string; nom: string; categories: Category[  {id:'medm',nom:'MedM',categories:['plateforme'],documentation:'https://www.medm.com/',capacites:'Lecture prévue après validation de la compatibilité et des autorisations.',autorisation:verifier},
+  {id:'garmin',nom:'Garmin Health',categories:['plateforme'],documentation:'https://developer.garmin.com/',capacites:'Lecture prévue après validation de la compatibilité et des autorisations.',autorisation:verifier},
+  {id:'polar',nom:'Polar AccessLink',categories:['plateforme'],documentation:'https://www.polar.com/accesslink-api/',capacites:'Lecture prévue après validation de la compatibilité et des autorisations.',autorisation:verifier},
+  {id:'fitbit',nom:'Fitbit',categories:['plateforme'],documentation:'https://dev.fitbit.com/',capacites:'Lecture prévue après validation de la compatibilité et des autorisations.',autorisation:verifier},
+  {id:'apple',nom:'Apple HealthKit',categories:['plateforme'],documentation:'https://developer.apple.com/health-fitness/',capacites:'Lecture prévue après validation de la compatibilité et des autorisations.',autorisation:verifier},
+]; documentation: string; capacites: string; autorisation: string };
 const verifier = 'Accès officiel, consentement et périmètre à confirmer auprès du fournisseur.';
 export const providers: Provider[] = [
-  {id:'medtronic',nom:'Medtronic',categories:['pompe','capteur','automatisation'],documentation:'https://www.medtronicdiabetes.com/',capacites:'Pompes, capteurs et systèmes automatisés ; API tierce à vérifier.',autorisation:verifier},
+  {id:'medtronic',nom:'Medtronic MiniMed 780G',categories:['pompe','capteur','automatisation'],documentation:'https://www.medtronicdiabetes.com/',capacites:'Pompes, capteurs et systèmes automatisés ; API tierce à vérifier.',autorisation:verifier},
   {id:'insulet',nom:'Insulet / Omnipod',categories:['pompe','automatisation'],documentation:'https://www.omnipod.com/',capacites:'Pompes et systèmes automatisés ; API tierce à vérifier.',autorisation:verifier},
   {id:'tandem',nom:'Tandem',categories:['pompe','automatisation'],documentation:'https://www.tandemdiabetes.com/',capacites:'Pompes et systèmes automatisés ; API tierce à vérifier.',autorisation:verifier},
   {id:'ypsomed',nom:'mylife / YpsoPump',categories:['pompe','automatisation'],documentation:'https://www.mylife-diabetescare.com/',capacites:'Pompe et solutions de gestion ; API tierce à vérifier.',autorisation:verifier},
@@ -30,11 +35,13 @@ export function normaliser(e: RawEvent): Event {
   if (!dateMatch || !Number.isFinite(Date.parse(e.instant))) throw new Error('Date avec décalage obligatoire');
   const [,year,month,day]=dateMatch; const calendar=new Date(Date.UTC(Number(year),Number(month)-1,Number(day)));
   if (calendar.getUTCFullYear()!==Number(year)||calendar.getUTCMonth()!==Number(month)-1||calendar.getUTCDate()!==Number(day)) throw new Error('Date impossible');
+  if (typeof e.timezone !== 'string' || !e.timezone.trim()) throw new Error('Fuseau horaire obligatoire');
   try { new Intl.DateTimeFormat('fr', {timeZone:e.timezone}).format(0); } catch { throw new Error('Fuseau horaire invalide'); }
   const allowed: Record<Kind,string[]> = {glucose:['mg/dL','mmol/L','g/L'],bolus:['U'],basal:['U/h'],repas:['g']};
   if (!allowed[e.kind]?.includes(e.unit)) throw new Error('Type ou unité invalide');
   const value = e.kind === 'glucose' ? convertirEnMgDl(e.value,e.unit as GlucoseUnit) : e.value;
-  return {...e,source:e.source.trim(),externalId:e.externalId.trim(),instant:new Date(e.instant).toISOString(),value,unit:e.kind === 'glucose' ? 'mg/dL' : e.unit as 'U'|'U/h'|'g'};
+  if (!Number.isFinite(value)) throw new Error('Valeur convertie invalide');
+  return {kind:e.kind,timezone:e.timezone,source:e.source.trim(),externalId:e.externalId.trim(),instant:new Date(e.instant).toISOString(),value,unit:e.kind === 'glucose' ? 'mg/dL' : e.unit as 'U'|'U/h'|'g'};
 }
 export function fusionner(existing: Event[], incoming: Event[]): Event[] {
   const result = new Map(existing.map(e=>[JSON.stringify([e.source,e.externalId]),e]));
