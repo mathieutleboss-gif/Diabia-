@@ -6,6 +6,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
+from time import perf_counter
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -52,11 +53,14 @@ def run():
                 page.route("**/*", offline)
                 errors = []
                 page.on("pageerror", lambda error: errors.append(str(error)))
+                timings = {}
                 for path in pages:
+                    start = perf_counter()
                     response = page.goto(f"{origin}/{path}/")
                     assert response.ok, (path, response.status)
                     expect(page.locator("main").first).to_be_visible()
                     expect(page.get_by_text("Ouverture de ton espace Diabia…")).to_have_count(0)
+                    timings[path] = round((perf_counter() - start) * 1000)
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, path)
                 page.goto(origin + "/nutrition/")
                 page.locator("#food-search").fill("oeuf")
@@ -76,6 +80,8 @@ def run():
                 expect(page.get_by_text("Exemple local ·", exact=False)).to_contain_text("100")
                 assert not errors, errors
                 print(f"{width}px : {len(pages)} routes et parcours nutrition validés", flush=True)
+                slowest = max(timings, key=timings.get)
+                print(f"Ouverture locale la plus lente : {slowest} ({timings[slowest]} ms)", flush=True)
                 page.close()
             browser.close()
     finally:
