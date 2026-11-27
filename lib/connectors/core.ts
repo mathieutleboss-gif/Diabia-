@@ -1,12 +1,7 @@
 import { convertirEnMgDl, type GlucoseUnit } from '../glucoseUnits';
 
 export type Category = 'pompe' | 'capteur' | 'plateforme' | 'automatisation';
-export type Provider = { id: string; nom: string; categories: Category[  {id:'medm',nom:'MedM',categories:['plateforme'],documentation:'https://www.medm.com/',capacites:'Lecture prévue après validation de la compatibilité et des autorisations.',autorisation:verifier},
-  {id:'garmin',nom:'Garmin Health',categories:['plateforme'],documentation:'https://developer.garmin.com/',capacites:'Lecture prévue après validation de la compatibilité et des autorisations.',autorisation:verifier},
-  {id:'polar',nom:'Polar AccessLink',categories:['plateforme'],documentation:'https://www.polar.com/accesslink-api/',capacites:'Lecture prévue après validation de la compatibilité et des autorisations.',autorisation:verifier},
-  {id:'fitbit',nom:'Fitbit',categories:['plateforme'],documentation:'https://dev.fitbit.com/',capacites:'Lecture prévue après validation de la compatibilité et des autorisations.',autorisation:verifier},
-  {id:'apple',nom:'Apple HealthKit',categories:['plateforme'],documentation:'https://developer.apple.com/health-fitness/',capacites:'Lecture prévue après validation de la compatibilité et des autorisations.',autorisation:verifier},
-]; documentation: string; capacites: string; autorisation: string };
+export type Provider = { id: string; nom: string; categories: Category[]; documentation: string; capacites: string; autorisation: string };
 const verifier = 'Accès officiel, consentement et périmètre à confirmer auprès du fournisseur.';
 export const providers: Provider[] = [
   {id:'medtronic',nom:'Medtronic MiniMed 780G',categories:['pompe','capteur','automatisation'],documentation:'https://www.medtronicdiabetes.com/',capacites:'Pompes, capteurs et systèmes automatisés ; API tierce à vérifier.',autorisation:verifier},
@@ -24,6 +19,12 @@ export const providers: Provider[] = [
   {id:'tidepool',nom:'Tidepool',categories:['plateforme'],documentation:'https://dev-docs.tidepool.org/',capacites:'Plateforme de données et documentation API.',autorisation:'Accès et autorisation du compte selon les conditions Tidepool ; à confirmer.'},
   {id:'glooko',nom:'Glooko',categories:['plateforme'],documentation:'https://glooko.com/',capacites:'Plateforme de données de diabète ; accès tiers à vérifier.',autorisation:verifier},
   {id:'nightscout',nom:'Nightscout',categories:['plateforme'],documentation:'https://nightscout.github.io/',capacites:'Plateforme communautaire auto-hébergée ; API et configuration propres à l’instance.',autorisation:'Autorisation explicite du propriétaire de l’instance et sécurité à vérifier.'},
+  {id:'medm',nom:'MedM',categories:['plateforme'],documentation:'https://www.medm.com/',capacites:'Lecture prévue après validation de la compatibilité et des autorisations.',autorisation:verifier},
+  {id:'garmin',nom:'Garmin Health',categories:['plateforme'],documentation:'https://developer.garmin.com/',capacites:'Lecture prévue après validation de la compatibilité et des autorisations.',autorisation:verifier},
+  {id:'polar',nom:'Polar AccessLink',categories:['plateforme'],documentation:'https://www.polar.com/accesslink-api/',capacites:'Lecture prévue après validation de la compatibilité et des autorisations.',autorisation:verifier},
+  {id:'fitbit',nom:'Fitbit',categories:['plateforme'],documentation:'https://dev.fitbit.com/',capacites:'Lecture prévue après validation de la compatibilité et des autorisations.',autorisation:verifier},
+  {id:'apple',nom:'Apple HealthKit',categories:['plateforme'],documentation:'https://developer.apple.com/health-fitness/',capacites:'Lecture prévue après validation de la compatibilité et des autorisations.',autorisation:verifier},
+
 ];
 
 export type Kind = 'glucose' | 'bolus' | 'basal' | 'repas';
