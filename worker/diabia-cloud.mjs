@@ -1,3 +1,4 @@
+import reponsesDemo from '../lib/ia/reponses-demo.json' with {type:'json'};
 const H={"Content-Type":"application/json;charset=utf-8","Cache-Control":"private, no-store","Vary":"Cookie","X-Content-Type-Options":"nosniff"};
 const AT='__Host-diabia-access',RT='__Host-diabia-refresh',PK='__Host-diabia-pkce',FLOW='__Host-diabia-flow';
 function json(data,status=200,cookies=[]){const headers=new Headers(H);for(const c of cookies)headers.append('Set-Cookie',c);return new Response(JSON.stringify(data),{status,headers});}
@@ -69,10 +70,11 @@ async function assistantRoute(request,c,env){
  if(!quota.ok)return json({error:'Compteur indisponible : aucun appel IA effectué.'},503,session.set);
  const limit=await quota.json();if(limit.error||!Array.isArray(limit.result)||limit.result.length!==2||![0,1].includes(limit.result[0])||!Number.isFinite(limit.result[1]))return json({error:'Compteur invalide : aucun appel IA effectué.'},503,session.set);
  if(limit.result[0]===0){const r=json({error:'Limite de demandes atteinte. Réessaie plus tard.'},429,session.set);r.headers.set('Retry-After',String(Math.max(1,limit.result[1])));return r;}
- const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+env.GROQ_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model:config.model,temperature:0.1,max_tokens:600,messages:[{role:'system',content:AI_SYSTEM},{role:'user',content:AI_QUESTIONS[d.questionId]}]}),signal:AbortSignal.timeout(30000),cache:'no-store'});
+ const choix=reponsesDemo[d.questionId];
+ const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+env.GROQ_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model:config.model,temperature:0.1,max_tokens:600,messages:[{role:'system',content:AI_SYSTEM+' Choisis exactement une formulation : '+JSON.stringify(choix)},{role:'user',content:AI_QUESTIONS[d.questionId]}]}),signal:AbortSignal.timeout(30000),cache:'no-store'});
  if(!r.ok){const result=json({error:r.status===429?'Quota fournisseur atteint.':'Fournisseur temporairement indisponible.'},r.status===429?429:502,session.set);if(r.status===429)result.headers.set('Retry-After','60');return result;}
  const data=await r.json(),answer=data.choices?.[0]?.message?.content;
- return typeof answer==='string'&&answer.trim()?json({reponse:answer,mode:'demo'},200,session.set):json({error:'Réponse vide.'},502,session.set);
+ return typeof answer==='string'&&answer.trim()?json({reponse:choix.includes(answer.trim())?answer.trim():choix[1],mode:'demo'},200,session.set):json({error:'Réponse vide.'},502,session.set);
 }
 
 /** Aucun en-tête d'identité du navigateur n'est utilisé : le fournisseur vérifie le jeton. */

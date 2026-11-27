@@ -1,0 +1,14 @@
+{
+  "moyenne": [
+    "La moyenne est 100.",
+    "La somme des trois valeurs est 300. Diviser 300 par 3 donne une moyenne de 100."
+  ],
+  "dispersion": [
+    "L’étendue est de 40.",
+    "L’écart entre la valeur maximale (120) et la valeur minimale (80) est de 40."
+  ],
+  "limites": [
+    "Trois valeurs ne suffisent pas à établir une tendance durable.",
+    "Ces trois valeurs décrivent uniquement la série fictive observée. Une autre période pourrait donner un résultat différent."
+  ]
+}
