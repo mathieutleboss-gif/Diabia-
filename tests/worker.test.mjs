@@ -13,3 +13,17 @@ test('les ressources exactes, redirections et erreurs sont servies sans fallback
  const redirect=await app.fetch(new Request('https://site.test/account'));assert.equal(redirect.status,308);assert.equal(redirect.headers.get('location'),'https://site.test/account/');
  assert.equal((await app.fetch(new Request('https://site.test/absent'))).status,404);assert.equal((await app.fetch(new Request('https://site.test/account/',{method:'HEAD'}))).body,null);assert.equal((await app.fetch(new Request('https://site.test/api/assistant'))).status,503);
 });
+
+test('HTTPS avant traitement et isolation des pages privées', async () => {
+ const app = createHandler(assets);
+ const redirect = await app.fetch(new Request('http://site.test/account'));
+ assert.equal(redirect.status, 308);
+ assert.equal(redirect.headers.get('location'), 'https://site.test/account');
+ const refused = await app.fetch(new Request('http://site.test/api/auth/login', {method:'POST'}));
+ assert.equal(refused.status, 400);
+ const page = await app.fetch(new Request('https://site.test/account/'));
+ assert.match(page.headers.get('Strict-Transport-Security'), /max-age=31536000/);
+ assert.equal(page.headers.get('X-Robots-Tag'), 'noindex, nofollow');
+ assert.match(page.headers.get('Content-Security-Policy'), /frame-ancestors 'none'/);
+ assert.equal((await app.fetch(new Request('https://site.test/glycemie'))).headers.get('location'), 'https://site.test/add-measure/');
+});

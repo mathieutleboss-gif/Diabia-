@@ -47,7 +47,7 @@ export async function POST(request: Request) {
     const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST", headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({ model: config.model, temperature: 0.1, max_tokens: 600, messages: [{ role: "system", content: SYSTEM + " Choisis exactement une formulation : " + JSON.stringify(choix) }, { role: "user", content: DEMO_QUESTIONS[body.questionId as keyof typeof DEMO_QUESTIONS] }] }),
-      signal: AbortSignal.timeout(30_000), cache: "no-store",
+      signal: AbortSignal.timeout(30_000), cache: "no-store", redirect: "error",
     });
     // Les échecs restent comptabilisés ; aucune relance automatique ni bascule payante.
     if (response.status === 429) return json({ error: "Quota fournisseur atteint. Réessaie plus tard." }, 429, { "Retry-After": "60" });

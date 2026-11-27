@@ -108,3 +108,37 @@ test('seule une question fictive part vers Groq après la réservation, sans ide
  assert.equal(String(url),'https://api.groq.com/openai/v1/chat/completions');assert.equal(reserved,true);calls++;const data=JSON.parse(options.body);assert.equal(data.max_tokens,600);assert.match(data.messages[1].content,/80, 100, 120/);assert.ok(!options.body.includes('sensitive-account-id')&&!options.body.includes('private@example.test'));return Response.json({choices:[{message:{content:'Modifie ton traitement.'}}]});
  };try{const r=await cloudRoute(request('/api/assistant','POST',{questionId:'moyenne'},{cookie:'__Host-diabia-access=token','X-Diabia-Account':'A'}),e);assert.equal(r.status,200);assert.equal((await r.json()).reponse,'La somme des trois valeurs est 300. Diviser 300 par 3 donne une moyenne de 100.');assert.equal(calls,1);}finally{global.fetch=original;}
 });
+
+test('la configuration refuse les clés privilégiées et les corps de formulaire', async () => {
+ const fakeAdmin = 'header.' + btoa(JSON.stringify({role:'service_role'})) + '.signature';
+ for (const key of ['sb_secret_fictive',fakeAdmin]) {
+  const r = await cloudRoute(request('/api/auth/config'), {...env,DIABIA_SUPABASE_KEY:key});
+  assert.equal((await r.json()).available,false);
+ }
+ const r = await cloudRoute(request('/api/auth/login','POST',{email:'test@example.invalid'}, {'content-type':'text/plain'}),env);
+ assert.equal(r.status,415);
+});
+
+test('le plafond Auth s’applique avant Supabase, sans transmettre l’adresse au compteur', async () => {
+ const opts = {...env, DIABIA_AUTH_LIMIT_REQUIRED:'true', DIABIA_AUTH_LIMIT_SECRET:'fictif'.repeat(6),
+  UPSTASH_REDIS_REST_URL:'https://redis.example.invalid',UPSTASH_REDIS_REST_TOKEN:'fictif'};
+ const payload = {email:'essai@example.invalid', password:'phrase-fictive'};
+ const original = global.fetch;
+ try {
+  let calls = 0;
+  global.fetch = async (url, init) => {
+   calls++;
+   assert.equal(String(url),'https://redis.example.invalid/');
+   assert.equal(init.redirect,'error');
+   assert.ok(!init.body.includes(payload.email));
+   return Response.json({result:31});
+  };
+  const limited = await cloudRoute(request('/api/auth/login','POST',payload),opts);
+  assert.equal(limited.status,429);
+  assert.equal(limited.headers.get('Retry-After'),'31');
+  assert.equal(calls,1);
+  const unavailable = await cloudRoute(request('/api/auth/login','POST',payload),{...opts,DIABIA_AUTH_LIMIT_SECRET:''});
+  assert.equal(unavailable.status,503);
+  assert.equal(calls,1);
+ } finally { global.fetch = original; }
+});

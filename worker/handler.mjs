@@ -10,8 +10,23 @@ export function sessionUtilisateur(request) {
 }
 export function createHandler(assets) {
  return {async fetch(request,env={}) {
-  const external=await cloudRoute(request,env);if(external)return external;
   const url=new URL(request.url);
+  if(url.protocol!=="https:"){
+   // Ne jamais traiter un appel API ou un formulaire reçu en clair.
+   if(url.pathname.startsWith("/api/")||!["GET","HEAD"].includes(request.method))return new Response("HTTPS requis",{status:400});
+   url.protocol="https:";
+   return new Response(null,{status:308,headers:{Location:url.href,"Cache-Control":"no-store"}});
+  }
+  const response=await serve(request,url,env);
+  const secured=new Response(response.body,response);
+  secured.headers.set("Strict-Transport-Security","max-age=31536000");
+  secured.headers.set("X-Robots-Tag","noindex, nofollow");
+  secured.headers.set("X-Frame-Options","DENY");
+  secured.headers.set("Referrer-Policy","no-referrer");
+  return secured;
+ }};
+ async function serve(request,url,env){
+  const external=await cloudRoute(request,env);if(external)return external;
   if(url.pathname==="/api/session"){
    if(request.method!=="GET")return new Response(JSON.stringify({error:"Méthode non autorisée"}),{status:405,headers:{...JSON_HEADERS,Allow:"GET"}});
    const user=sessionUtilisateur(request);
@@ -20,11 +35,15 @@ export function createHandler(assets) {
   if(url.pathname.startsWith("/api/"))return new Response(JSON.stringify({error:"Ce service n’est pas encore configuré sur la démonstration."}),{status:503,headers:JSON_HEADERS});
   if(request.method!=="GET"&&request.method!=="HEAD")return new Response("Méthode non autorisée",{status:405,headers:{Allow:"GET, HEAD"}});
   let path;try{path=decodeURIComponent(url.pathname);}catch{return new Response("Adresse invalide",{status:400});}
+  if(path==="/glycemie"||path==="/glycemie/"){
+   url.pathname="/add-measure/";
+   return Response.redirect(url.href,308);
+  }
   if(!path.endsWith("/")&&assets[`${path}/index.html`]){url.pathname+="/";return Response.redirect(url.toString(),308);}
   const route=path.endsWith("/")?`${path}index.html`:path;
   const entry=assets[route]||assets["/404.html"]||assets["/404/index.html"];
   if(!entry)return new Response("Page introuvable",{status:404});
   const bytes=Uint8Array.from(atob(entry.body),c=>c.charCodeAt(0));
-  return new Response(request.method==="HEAD"?null:bytes,{status:assets[route]?200:404,headers:{"Content-Type":entry.type,"Cache-Control":route.startsWith("/_next/static/")?"public, max-age=31536000, immutable":"private, max-age=0, must-revalidate","X-Content-Type-Options":"nosniff","Referrer-Policy":"strict-origin-when-cross-origin","Permissions-Policy":"camera=(), microphone=(), geolocation=()","Content-Security-Policy":"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"}});
- }};
+  return new Response(request.method==="HEAD"?null:bytes,{status:assets[route]?200:404,headers:{"Content-Type":entry.type,"Cache-Control":route.startsWith("/_next/static/")?"public, max-age=31536000, immutable":"private, max-age=0, must-revalidate","X-Content-Type-Options":"nosniff","Referrer-Policy":"strict-origin-when-cross-origin","Permissions-Policy":"camera=(), microphone=(), geolocation=()","Content-Security-Policy":"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"}});
+ }
 }

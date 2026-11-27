@@ -5,8 +5,8 @@ function json(data,status=200,cookies=[]){const headers=new Headers(H);for(const
 function cookie(name,value,age){return `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${age}; Secure; HttpOnly; SameSite=Lax`;}
 function cookiesOf(request){return Object.fromEntries((request.headers.get('cookie')||'').split(';').flatMap(c=>{const i=c.indexOf('=');if(i<0)return[];try{return [[c.slice(0,i).trim(),decodeURIComponent(c.slice(i+1))]];}catch{return[];}}));}
 function clear(){return[cookie(AT,'',0),cookie(RT,'',0),cookie(PK,'',0),cookie(FLOW,'',0)];}
-function conf(env){if(!env?.DIABIA_SUPABASE_URL||!env?.DIABIA_SUPABASE_KEY)return null;try{const url=new URL(env.DIABIA_SUPABASE_URL);if(url.protocol!=='https:'||url.username||url.password||url.pathname!=='/'||url.search||url.hash)return null;return {url:url.origin,key:env.DIABIA_SUPABASE_KEY,sync:env.DIABIA_REMOTE_HEALTH_APPROVED==='true'};}catch{return null;}}
-async function backend(c,path,{method='GET',body,token,timeout=12000}={}){return fetch(c.url+path,{method,headers:{apikey:c.key,...(token?{Authorization:`Bearer ${token}`}:{}) ,'Content-Type':'application/json'},...(body!==undefined?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(timeout),cache:'no-store'});}
+function conf(env){if(!env?.DIABIA_SUPABASE_URL||!env?.DIABIA_SUPABASE_KEY)return null;const key=env.DIABIA_SUPABASE_KEY;if(key.startsWith('sb_secret_'))return null;if(key.split('.').length===3){try{const payload=JSON.parse(atob(key.split('.')[1].replaceAll('-','+').replaceAll('_','/')));if(payload.role!=='anon')return null;}catch{return null;}}try{const url=new URL(env.DIABIA_SUPABASE_URL);if(url.protocol!=='https:'||url.username||url.password||url.pathname!=='/'||url.search||url.hash)return null;return {url:url.origin,key:env.DIABIA_SUPABASE_KEY,sync:env.DIABIA_REMOTE_HEALTH_APPROVED==='true'};}catch{return null;}}
+async function backend(c,path,{method='GET',body,token,timeout=12000}={}){return fetch(c.url+path,{method,headers:{apikey:c.key,...(token?{Authorization:`Bearer ${token}`}:{}) ,'Content-Type':'application/json'},...(body!==undefined?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(timeout),cache:'no-store',redirect:'error'});}
 function tokens(data){if(typeof data.access_token!=='string'||typeof data.refresh_token!=='string')throw new Error('Session invalide');return [cookie(AT,data.access_token,Math.min(3600,Math.max(60,Number(data.expires_in)||3600))),cookie(RT,data.refresh_token,2592000)];}
 async function verifiedSession(c,user,token,set){const r=await backend(c,'/rest/v1/rpc/diabia_session_active',{method:'POST',token,body:{}});if(!r.ok)throw new Error('Vérification de session indisponible');if(await r.json()!==true)return null;return{user:{id:user.id,email:user.email,name:typeof user.user_metadata?.name==='string'?user.user_metadata.name.slice(0,200):user.email},token,set};}
 async function identity(request,c){const cs=cookiesOf(request);let token=cs[AT],set=[];
@@ -14,9 +14,41 @@ async function identity(request,c){const cs=cookiesOf(request);let token=cs[AT],
  if(cs[RT]){const r=await backend(c,'/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:cs[RT]}});if(r.ok){const data=await r.json();set=tokens(data);token=data.access_token;const check=await backend(c,'/auth/v1/user',{token});if(check.ok){const u=await check.json();if(typeof u.id==='string'&&typeof u.email==='string')return verifiedSession(c,u,token,set);}}else if(r.status>=500)throw new Error('Service indisponible');}
  return null;
 }
-async function body(request,max=16000){const reader=request.body?.getReader();if(!reader)throw Object.assign(new Error('Corps absent'),{status:400});const chunks=[];let size=0;while(true){const{value,done}=await reader.read();if(done)break;size+=value.length;if(size>max){await reader.cancel();throw Object.assign(new Error('Requête trop volumineuse'),{status:413});}chunks.push(value);}const all=new Uint8Array(size);let offset=0;for(const v of chunks){all.set(v,offset);offset+=v.length;}let data;try{data=JSON.parse(new TextDecoder().decode(all));}catch{throw Object.assign(new Error('Format JSON invalide'),{status:400});}if(!data||typeof data!=='object'||Array.isArray(data))throw Object.assign(new Error('Format invalide'),{status:400});return data;}
+async function body(request,max=16000){const type=request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();if(type!=='application/json')throw Object.assign(new Error('Un corps JSON est requis.'),{status:415});const reader=request.body?.getReader();if(!reader)throw Object.assign(new Error('Corps absent'),{status:400});const chunks=[];let size=0;while(true){const{value,done}=await reader.read();if(done)break;size+=value.length;if(size>max){await reader.cancel();throw Object.assign(new Error('Requête trop volumineuse'),{status:413});}chunks.push(value);}const all=new Uint8Array(size);let offset=0;for(const v of chunks){all.set(v,offset);offset+=v.length;}let data;try{data=JSON.parse(new TextDecoder().decode(all));}catch{throw Object.assign(new Error('Format JSON invalide'),{status:400});}if(!data||typeof data!=='object'||Array.isArray(data))throw Object.assign(new Error('Format invalide'),{status:400});return data;}
 function accountGuard(request,session){const expected=request.headers.get('X-Diabia-Account');if(!expected)return json({error:'Le compte doit être revérifié avant cette opération.',accountMismatch:true},409,session.set);return expected===session.user.id?null:json({error:'Le compte connecté a changé. Reconnecte-toi avant de continuer.',accountMismatch:true},409,session.set);}
 function email(value){return typeof value==='string'&&value.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);}
+const AUTH_LIMIT_SCRIPT = `
+for i,key in ipairs(KEYS) do
+ local count=tonumber(redis.call('GET',key) or '0')
+ if count>=tonumber(ARGV[i+1]) then return math.max(1,redis.call('TTL',key)) end
+end
+for _,key in ipairs(KEYS) do
+ if redis.call('INCR',key)==1 then redis.call('EXPIRE',key,ARGV[1]) end
+end
+return 0
+`;
+
+async function limitAuth(env, route, address) {
+ if(env.DIABIA_AUTH_LIMIT_REQUIRED!=='true')return null;
+ const secret=env.DIABIA_AUTH_LIMIT_SECRET;
+ const redis=env.UPSTASH_REDIS_REST_URL;
+ if(!secret||secret.length<32||!env.UPSTASH_REDIS_REST_TOKEN||!redis)throw new Error('Compteur non configuré');
+ const url=new URL(redis);
+ if(url.protocol!=='https:'||url.username||url.password||url.hash||url.search)throw new Error('Compteur non configuré');
+ const encoder=new TextEncoder();
+ const key=await crypto.subtle.importKey('raw',encoder.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ const signature=await crypto.subtle.sign('HMAC',key,encoder.encode(address.trim().toLowerCase()));
+ const digest=Array.from(new Uint8Array(signature),b=>b.toString(16).padStart(2,'0')).join('');
+ const prefix='diabia:{auth}:'+route+':';
+ const login=route==='login';
+ const response=await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+env.UPSTASH_REDIS_REST_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(['EVAL',AUTH_LIMIT_SCRIPT,2,prefix+'global',prefix+digest,login?60:600,login?120:50,login?8:3]),signal:AbortSignal.timeout(5000),cache:'no-store',redirect:'error'});
+ const data=await response.json();
+ if(!response.ok||data.error||!Number.isSafeInteger(data.result)||data.result<0)throw new Error('Compteur indisponible');
+ if(data.result===0)return null;
+ const limited=json({error:'Trop de tentatives. Réessaie plus tard.',retryAfterSeconds:data.result},429);
+ limited.headers.set('Retry-After',String(data.result));
+ return limited;
+}
 function password(value){return typeof value==='string'&&value.length>=12&&value.length<=256;}
 // Verified live Sites origin. Email destinations must not depend on an internal proxy host.
 function publicAppOrigin(env){const u=new URL(env.DIABIA_PUBLIC_APP_URL||'https://diabia-demo.validpika65.chatgpt.site');if(u.protocol!=='https:'||u.username||u.password||u.pathname!=='/'||u.search||u.hash||u.hostname==='localhost'||u.hostname.endsWith('.localhost')||u.hostname==='[::1]'||u.hostname.startsWith('127.')||u.hostname==='0.0.0.0')throw new Error('URL publique invalide');return u.origin;}
@@ -66,12 +98,12 @@ async function assistantRoute(request,c,env){
  const hashed=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(session.user.id)))).map(v=>v.toString(16).padStart(2,'0')).join('');
  const prefix='diabia:{assistant}:';
  const keys=[prefix+'global:minute',prefix+'global:day',prefix+hashed+':minute',prefix+hashed+':day'];
- const quota=await fetch(env.UPSTASH_REDIS_REST_URL,{method:'POST',headers:{Authorization:'Bearer '+env.UPSTASH_REDIS_REST_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(['EVAL',AI_QUOTA_SCRIPT,'4',...keys,config.rpm,config.rpd,2,10,crypto.randomUUID()]),signal:AbortSignal.timeout(5000),cache:'no-store'});
+ const quota=await fetch(env.UPSTASH_REDIS_REST_URL,{method:'POST',headers:{Authorization:'Bearer '+env.UPSTASH_REDIS_REST_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(['EVAL',AI_QUOTA_SCRIPT,'4',...keys,config.rpm,config.rpd,2,10,crypto.randomUUID()]),signal:AbortSignal.timeout(5000),cache:'no-store',redirect:'error'});
  if(!quota.ok)return json({error:'Compteur indisponible : aucun appel IA effectué.'},503,session.set);
  const limit=await quota.json();if(limit.error||!Array.isArray(limit.result)||limit.result.length!==2||![0,1].includes(limit.result[0])||!Number.isFinite(limit.result[1]))return json({error:'Compteur invalide : aucun appel IA effectué.'},503,session.set);
  if(limit.result[0]===0){const r=json({error:'Limite de demandes atteinte. Réessaie plus tard.'},429,session.set);r.headers.set('Retry-After',String(Math.max(1,limit.result[1])));return r;}
  const choix=reponsesDemo[d.questionId];
- const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+env.GROQ_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model:config.model,temperature:0.1,max_tokens:600,messages:[{role:'system',content:AI_SYSTEM+' Choisis exactement une formulation : '+JSON.stringify(choix)},{role:'user',content:AI_QUESTIONS[d.questionId]}]}),signal:AbortSignal.timeout(30000),cache:'no-store'});
+ const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+env.GROQ_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model:config.model,temperature:0.1,max_tokens:600,messages:[{role:'system',content:AI_SYSTEM+' Choisis exactement une formulation : '+JSON.stringify(choix)},{role:'user',content:AI_QUESTIONS[d.questionId]}]}),signal:AbortSignal.timeout(30000),cache:'no-store',redirect:'error'});
  if(!r.ok){const result=json({error:r.status===429?'Quota fournisseur atteint.':'Fournisseur temporairement indisponible.'},r.status===429?429:502,session.set);if(r.status===429)result.headers.set('Retry-After','60');return result;}
  const data=await r.json(),answer=data.choices?.[0]?.message?.content;
  return typeof answer==='string'&&answer.trim()?json({reponse:choix.includes(answer.trim())?answer.trim():choix[1],mode:'demo'},200,session.set):json({error:'Réponse vide.'},502,session.set);
@@ -134,11 +166,13 @@ export async function cloudRoute(request,env){
   if(p==='/api/auth/logout'&&request.method==='POST'){const s=await identity(request,c);if(s){const mismatch=accountGuard(request,s);if(mismatch)return mismatch;const r=await backend(c,'/auth/v1/logout?scope=local',{method:'POST',token:s.token});if(!r.ok)return json({ok:true,warning:'Déconnexion locale effectuée ; révocation distante non confirmée.'},200,clear());}return json({ok:true},200,clear());}
   if(p==='/api/auth/login'&&request.method==='POST'){
    const d=await body(request);if(!email(d.email)||typeof d.password!=='string'||d.password.length>256)return json({error:'Adresse e-mail ou mot de passe invalide.'},400);
+   const limited=await limitAuth(env,'login',d.email);if(limited)return limited;
    const r=await backend(c,'/auth/v1/token?grant_type=password',{method:'POST',body:{email:d.email.trim(),password:d.password}});if(!r.ok)return json({error:r.status===429?'Trop de tentatives. Réessaie plus tard.':'Connexion impossible. Vérifie tes identifiants et la confirmation de ton adresse.'},r.status===429?429:401);
    const data=await r.json();return json({ok:true},200,tokens(data));
   }
   if((p==='/api/auth/signup'||p==='/api/auth/recover')&&request.method==='POST'){
    const d=await body(request);if(!email(d.email)||p.endsWith('signup')&&!password(d.password))return json({error:'Adresse e-mail valide et mot de passe d’au moins 12 caractères requis.'},400);
+   const limited=await limitAuth(env,p.endsWith('recover')?'recover':'signup',d.email);if(limited)return limited;
    const recover=p.endsWith('recover'),pk=recover?null:await challenge(),redirect=`${publicAppOrigin(env)}/account/${recover?'reset-password':'callback'}/`;
    // The standard free email template returns a recovery session in the URL fragment.
    // Unlike PKCE this can be opened on another device; signature + recovery method are verified below.
@@ -188,5 +222,5 @@ export async function cloudRoute(request,env){
    const r=await backend(c,'/rest/v1/rpc/diabia_sync_write',{method:'POST',token:s.token,body:{expected_revision:d.revision,new_payload:d.payload??null,erase:request.method==='DELETE'}});if(!r.ok)return json({error:'Enregistrement distant impossible.'},503,s.set);const data=await r.json();return data.conflict?json({error:'Un autre appareil a modifié les données. Récupère la version distante avant de continuer.',conflict:true},409,s.set):json(data,200,s.set);
   }
   return json({error:'Méthode ou route non autorisée.'},405);
- }catch(error){if(error?.status===400||error?.status===413)return json({error:error.message},error.status);if(p==='/api/auth/logout')return json({ok:true,warning:'Déconnexion locale effectuée ; révocation distante non confirmée.'},200,clear());return json({error:'Service indisponible ou requête invalide. Aucune nouvelle tentative automatique.'},503);}
+ }catch(error){if([400,413,415].includes(error?.status))return json({error:error.message},error.status);if(p==='/api/auth/logout')return json({ok:true,warning:'Déconnexion locale effectuée ; révocation distante non confirmée.'},200,clear());return json({error:'Service indisponible ou requête invalide. Aucune nouvelle tentative automatique.'},503);}
 }
