@@ -8,10 +8,12 @@ import path from 'node:path';
 import sharp from 'sharp';
 
 const catalog=JSON.parse(await fs.readFile('lib/nutrition/photo-catalog.json','utf8'));
-test('52 références distinctes avec photographies JPEG décodables, légères et intègres',async()=>{
- assert.equal(catalog.length,52);
+test('143 références distinctes avec photographies JPEG décodables, légères et intègres',async()=>{
+ assert.equal(catalog.length,143);
  assert.equal(new Set(catalog.map(p=>p.foodId)).size,catalog.length);
  assert.equal(new Set(catalog.map(p=>p.src)).size,catalog.length);
+ assert.equal(new Set(catalog.map(p=>p.sourceUrl)).size,catalog.length);
+ assert.equal(new Set(catalog.map(p=>p.sha256)).size,catalog.length);
  let total=0;
  for(const p of catalog){
   assert.match(p.src,/^\/foods\/[a-z0-9-]+\.jpg$/);
@@ -24,13 +26,15 @@ test('52 références distinctes avec photographies JPEG décodables, légères 
   await sharp(bytes).raw().toBuffer(); // Decode pixels, not just the file header.
   total+=bytes.length;
  }
- assert.equal(total,705857);
+ assert.equal(total,2324855);
 });
 test('attributions complètes et copie intégrale GFDL disponibles hors ligne',async()=>{
  const credits=await fs.readFile('public/foods/CREDITS.md','utf8');
  for(const p of catalog){
   assert.ok(credits.includes(p.foodId)&&credits.includes(p.author)&&credits.includes(p.license));
-  assert.ok(credits.includes(p.sourceUrl.replaceAll(' ','%20')));
+  const row=credits.split('\n').find(line=>line.includes(`| ${p.foodId} — `));
+  assert.ok(row?.includes(p.sourceUrl.replaceAll(' ','%20')));
+  assert.equal(row.includes('Redimensionnée par DiabIA'),p.resized===true);
   assert.match(p.reviewedOn,/^\d{4}-\d{2}-\d{2}$/);
   assert.ok(!/[<>]/.test(p.author));
  }

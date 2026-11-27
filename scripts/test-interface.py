@@ -63,6 +63,20 @@ def run():
                     timings[path] = round((perf_counter() - start) * 1000)
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, path)
                 page.goto(origin + "/nutrition/")
+                page.locator("#food-search").fill("fenouil")
+                photo = page.get_by_role("img", name="Photographie illustrative : Fenouil, cru")
+                expect(photo).to_have_attribute("src", "/foods/ciqual-20028.jpg")
+                photo.scroll_into_view_if_needed()
+                page.wait_for_function(
+                    """() => {
+                        const image = document.querySelector('img[src="/foods/ciqual-20028.jpg"]');
+                        return image?.complete && image.naturalWidth > 0;
+                    }"""
+                )
+                page.get_by_text("Photographies et crédits", exact=True).click()
+                expect(page.get_by_role("link", name="Fenouil, cru", exact=True)).to_have_attribute(
+                    "href", "https://commons.wikimedia.org/wiki/File:Fennel_bulb.jpg"
+                )
                 page.locator("#food-search").fill("oeuf")
                 choice = page.locator(".nutrition-food-choice").first
                 expect(choice).to_contain_text(re.compile("œuf|oeuf", re.I))
