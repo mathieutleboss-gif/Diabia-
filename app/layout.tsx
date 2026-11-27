@@ -5,6 +5,7 @@ import ApplicationFrame from './components/ApplicationFrame';
 
 export const metadata: Metadata = {
   title: { default: "Diabia — Comprendre sa glycémie", template: "%s · Diabia" },
+  robots: { index: false, follow: false },
   description: "Un tableau de bord local pour mieux comprendre ses données glycémiques.",
 };
 

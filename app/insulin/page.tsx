@@ -2,7 +2,7 @@
 import { useMemo,useState,useSyncExternalStore } from "react";
 import Link from "next/link";
 import type { InjectionInsuline } from "../../lib/analyses/types";
-import { lireInjectionsLocales,lireMesuresLocales,lireValeurLocale,sauvegarderLocal } from "../../lib/storage";
+import { lireInjectionsLocales,lireValeurLocale,sauvegarderLocal } from "../../lib/storage";
 import { STORAGE_KEYS } from "../../lib/storageKeys";
 import { normaliserInjections } from "../../lib/validation";
 import { dateVersChamp,validerHorodatage,validerInsuline,LIMITES_SAISIE } from "../../lib/saisie";
