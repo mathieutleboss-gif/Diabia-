@@ -53,10 +53,10 @@ Recette du 27 novembre 2026 sur `recette/pre-production`, depuis `0209151`. Donn
 
 Inspection des routes, migrations, scripts de build, variables d’environnement, workflows et composants principaux. SQL utilise des RPC typées, des filtres structurés et RLS. Contrôles défensifs sur l’origine et le type de contenu, la sortie de l’IA, les redirections sortantes, les tailles des corps et la session de compte. Pas d’émission de logs médicaux trouvée dans les chemins applicatifs examinés. Les politiques de logs du proxy, des courriels, de l’hébergeur et de Supabase restent à examiner. La CSP de la version statique autorise encore des scripts et styles inline pour le démarrage Next.
 
-**Opérationnel en recette locale** · Saisie, journal, tableau de bord, import CSV générique, calculateur Ciqual, favoris, exports, sauvegarde chiffrée et restauration.  
-**Fonctions serveur conditionnelles** · Auth Supabase, récupération, export et suppression du compte selon configuration, synchronisation et quotas. Les tests de cette branche utilisent des substituts ou des données fictives. Next autonome ne fournit pas les routes Auth du Worker.  
-**Simulation** · Exemple d’analyse IA locale, statistiques fixes pour Groq, exemple de synchronisation et connecteur d’appareil de démonstration.  
-**En attente** · HDS, correspondance CareLink et accès partenaires, mesure d’audience, restauration et reprise automatiques sur l’hébergement cible.
+- **Opérationnel en recette locale** · Saisie, journal, tableau de bord, import CSV générique, calculateur Ciqual, favoris, exports, sauvegarde chiffrée et restauration.
+- **Fonctions serveur conditionnelles** · Auth Supabase, récupération, export et suppression du compte selon configuration, synchronisation et quotas. Les tests de cette branche utilisent des substituts ou des données fictives. Next autonome ne fournit pas les routes Auth du Worker.
+- **Simulation** · Exemple d’analyse IA locale, statistiques fixes pour Groq, exemple de synchronisation et connecteur d’appareil de démonstration.
+- **En attente** · HDS, correspondance CareLink et accès partenaires, mesure d’audience, restauration et reprise automatiques sur l’hébergement cible.
 
 ## Risques résiduels et checklist
 
