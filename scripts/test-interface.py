@@ -11,6 +11,12 @@ from playwright.sync_api import expect, sync_playwright
 
 
 class StaticFiles(SimpleHTTPRequestHandler):
+    def copyfile(self, source, outputfile):
+        try:
+            super().copyfile(source, outputfile)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # Le navigateur a annulé le préchargement pendant la navigation.
+
     def log_message(self, *args):
         pass
 
@@ -60,6 +66,9 @@ def run():
                 portion = page.locator(".nutrition-portion input").first
                 portion.fill("150")
                 expect(page.locator(".nutrition-total strong")).to_contain_text("g")
+                page.get_by_text("Utiliser les glucides de l’étiquette").click()
+                page.get_by_label("Glucides de l’étiquette").fill("20")
+                expect(page.locator(".nutrition-total strong")).to_have_text("30 g")
                 portion.fill("0")
                 expect(page.locator(".nutrition-total strong")).to_have_text("Indisponible")
                 assert not errors, errors

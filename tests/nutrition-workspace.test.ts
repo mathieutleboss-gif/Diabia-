@@ -22,3 +22,13 @@ test('le catalogue entier est consultable et les ligatures sont équivalentes', 
  assert.ok(oeufs.total > 0);
  assert.deepEqual(chercherAliments('œuf'), oeufs);
 });
+
+test('une étiquette corrige uniquement la ligne du repas', () => {
+ const line = {foodId:'ciqual:9100', grammes:'150'};
+ assert.equal(totalRepas([{...line, glucidesEtiquette:'20,5'}]), 30.75);
+ assert.equal(totalRepas([{...line, glucidesEtiquette:'0'}]), 0);
+ assert.equal(totalRepas([{...line, glucidesEtiquette:''}]), totalRepas([line]));
+ for (const value of ['-1','101','NaN']) {
+  assert.equal(totalRepas([{...line, glucidesEtiquette:value}]), null);
+ }
+});
