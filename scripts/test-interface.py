@@ -1,0 +1,75 @@
+"""Recette locale de out/. Prérequis : playwright Python et Chromium sur le PATH."""
+import json
+import re
+import shutil
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+
+from playwright.sync_api import expect, sync_playwright
+
+
+class StaticFiles(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def run():
+    root = Path("out").resolve(strict=True)
+    pages = sorted(path.parent.relative_to(root).as_posix() for path in root.rglob("index.html")
+                   if not path.parent.name.startswith("_"))
+    assert "nutrition" in pages
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(StaticFiles, directory=str(root)))
+    Thread(target=server.serve_forever, daemon=True).start()
+    origin = f"http://127.0.0.1:{server.server_port}"
+
+    def offline(route):
+        url = route.request.url
+        if url == origin + "/api/auth/config":
+            data = {"available": False}
+        elif url == origin + "/api/session":
+            data = {"authenticated": True, "user": {"id": "fiction", "email": "fictif@example.invalid"}}
+        elif url.startswith(origin + "/api/"):
+            return route.fulfill(status=503, json={"error": "Service de recette hors ligne"})
+        elif url.startswith(origin + "/"):
+            return route.continue_()
+        else:
+            return route.abort()
+        route.fulfill(content_type="application/json", body=json.dumps(data))
+
+    try:
+        with sync_playwright() as automation:
+            browser = automation.chromium.launch(executable_path=shutil.which("chromium"))
+            for width in (375, 768, 1280):
+                page = browser.new_page(viewport={"width": width, "height": 900})
+                page.route("**/*", offline)
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                for path in pages:
+                    response = page.goto(f"{origin}/{path}/")
+                    assert response.ok, (path, response.status)
+                    expect(page.locator("main").first).to_be_visible()
+                    expect(page.get_by_text("Ouverture de ton espace Diabia…")).to_have_count(0)
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, path)
+                page.goto(origin + "/nutrition/")
+                page.locator("#food-search").fill("oeuf")
+                choice = page.locator(".nutrition-food-choice").first
+                expect(choice).to_contain_text(re.compile("œuf|oeuf", re.I))
+                choice.click()
+                portion = page.locator(".nutrition-portion input").first
+                portion.fill("150")
+                expect(page.locator(".nutrition-total strong")).to_contain_text("g")
+                portion.fill("0")
+                expect(page.locator(".nutrition-total strong")).to_have_text("Indisponible")
+                assert not errors, errors
+                print(f"{width}px : {len(pages)} routes et parcours nutrition validés", flush=True)
+                page.close()
+            browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+if __name__ == "__main__":
+    run()
