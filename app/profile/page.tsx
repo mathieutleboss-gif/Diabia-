@@ -1,5 +1,6 @@
 "use client";
 
+import {chiffrerSauvegarde, dechiffrerSauvegarde, sauvegardeEstChiffree, LIMITE_EXPORT} from "../../lib/sauvegardeChiffree";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ProfilDiabia } from "../../lib/analyses/types";
 import { sauvegardeValide } from "../../lib/sauvegarde";
@@ -75,11 +76,55 @@ function DataControls() {
   const [aRestaurer, setARestaurer] = useState<unknown>(null);
   const importRef = useRef<HTMLInputElement>(null);
 
+  const [archive, setArchive] = useState<Record<string, unknown> | null>(null);
+  const [phrase, setPhrase] = useState("");
+  const [verification, setVerification] = useState("");
+  const [occupe, setOccupe] = useState(false);
+
+  function telecharger(contenu: unknown, nom: string) {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(contenu)], {type:"application/json"}));
+    const lien = document.createElement("a");
+    lien.href = url;
+    lien.download = nom;
+    document.body.appendChild(lien);
+    lien.click();
+    lien.remove();
+    setTimeout(() => URL.revokeObjectURL(url),1000);
+  }
+
+  async function traiterArchive(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (occupe) return;
+    if (!archive && phrase !== verification) {
+      setErreur("Les phrases secrètes sont différentes.");
+      return;
+    }
+    setOccupe(true);
+    setErreur("");
+    setSucces("");
+    try {
+      if (archive) {
+        const contenu = await dechiffrerSauvegarde(archive,phrase);
+        if (!sauvegardeValide(contenu)) throw new Error("Sauvegarde invalide");
+        setARestaurer(contenu);
+        setArchive(null);
+      } else {
+        const contenu = await chiffrerSauvegarde(exporterDonneesLocales(),phrase);
+        telecharger(contenu,`diabia-chiffre-${new Date().toISOString().slice(0,10)}.json`);
+        setSucces("Sauvegarde chiffrée proposée au téléchargement.");
+      }
+      setPhrase("");
+      setVerification("");
+    } catch {
+      setErreur(archive ? "Phrase secrète incorrecte ou fichier endommagé." : "Chiffrement indisponible ou sauvegarde trop volumineuse.");
+    } finally {
+      setOccupe(false);
+    }
+  }
+
   function exporter() {
     try {
-    const blob = new Blob([JSON.stringify(exporterDonneesLocales(), null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const lien = document.createElement("a"); lien.href = url; lien.download = `diabia-export-${new Date().toISOString().slice(0, 10)}.json`; document.body.appendChild(lien); lien.click(); lien.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    telecharger(exporterDonneesLocales(),`diabia-export-${new Date().toISOString().slice(0,10)}.json`);
     setErreur(""); setSucces("Export proposé au téléchargement. Conserve ce fichier dans un emplacement sûr : il contient tes données Diabia.");
     } catch { setSucces(""); setErreur("Impossible de générer une sauvegarde valide. Le stockage est inaccessible ou certaines données locales doivent être vérifiées. Aucune donnée n’a été effacée."); }
   }
@@ -87,10 +132,20 @@ function DataControls() {
   async function restaurer(event: React.ChangeEvent<HTMLInputElement>) {
     const fichier = event.target.files?.[0];
     event.target.value = "";
-    if (!fichier) return;
+    if (!fichier || occupe) return;
+    setArchive(null);
+    setPhrase("");
+    setVerification("");
+    setARestaurer(null);
     try {
-      if (fichier.size > 10 * 1024 * 1024) { setErreur("Le fichier dépasse la limite de 10 Mo. Aucune donnée n’a été modifiée."); return; }
+      if (fichier.size > LIMITE_EXPORT) { setErreur("Le fichier dépasse la limite de 10 Mo. Aucune donnée n’a été modifiée."); return; }
       const contenu = JSON.parse(await fichier.text()) as unknown;
+      if (sauvegardeEstChiffree(contenu)) {
+        setArchive(contenu);
+        setErreur("");
+        setSucces("");
+        return;
+      }
       if (!sauvegardeValide(contenu)) throw new Error("format");
       setErreur(""); setSucces(""); setARestaurer(contenu);
     } catch {
@@ -115,6 +170,16 @@ function DataControls() {
       <button type="button" onClick={() => importRef.current?.click()} className="group rounded-2xl border border-slate-200 p-5 text-left transition hover:border-blue-300 hover:bg-blue-50/50"><span aria-hidden="true" className="grid size-10 place-items-center rounded-xl bg-violet-50 text-xl text-violet-600">↑</span><span className="mt-4 block text-sm font-semibold text-slate-900">Restaurer une sauvegarde <span aria-hidden="true" className="float-right text-violet-600">↗</span></span><span className="mt-1 block text-xs leading-5 text-slate-500">Remplacer les données actuelles par celles d’un export Diabia.</span></button>
       <input ref={importRef} type="file" accept="application/json,.json" onChange={restaurer} className="sr-only" aria-label="Choisir un export JSON Diabia à restaurer" />
     </div>
+    <details open={archive ? true : undefined} className="mt-5 rounded-2xl border border-slate-200 p-4">
+      <summary className="text-sm font-semibold">{archive ? "Ouvrir la sauvegarde chiffrée" : "Exporter une sauvegarde chiffrée"}</summary>
+      <p className="my-3 text-sm text-slate-600">Choisis une phrase secrète unique de 12 caractères minimum. Garde-la à part pour pouvoir restaurer le fichier.</p>
+      <form className="space-y-3" onSubmit={traiterArchive}>
+        <FormField label="Phrase secrète"><input type="password" autoComplete={archive ? "off" : "new-password"} value={phrase} onChange={e => setPhrase(e.target.value)} minLength={12} maxLength={256} required className={fieldClassName}/></FormField>
+        {!archive && <FormField label="Confirmer la phrase secrète"><input type="password" autoComplete="new-password" value={verification} onChange={e => setVerification(e.target.value)} minLength={12} maxLength={256} required className={fieldClassName}/></FormField>}
+        <button type="submit" className={primaryButtonClassName} disabled={occupe}>{archive ? "Ouvrir le fichier" : "Chiffrer et télécharger"}</button>
+        {archive && <button type="button" className="ml-3 px-3 py-2 text-sm" disabled={occupe} onClick={() => {setArchive(null);setPhrase("");setVerification("");}}>Annuler</button>}
+      </form>
+    </details>
     <details className="mt-5 rounded-2xl border border-rose-100 bg-rose-50/40 p-4"><summary className="cursor-pointer text-sm font-medium text-rose-800">Effacer les données de cet espace</summary><p className="mt-3 text-xs leading-5 text-slate-500">Cette action supprime les mesures, les doses d’insuline, le journal et le profil de l’espace actif uniquement. Pense à télécharger une sauvegarde.</p><button type="button" onClick={() => setConfirmation(true)} className="mt-4 rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50">Supprimer mes données</button></details>
     {aRestaurer !== null && <ConfirmDialog title="Restaurer cette sauvegarde ?" description="Les mesures, les doses, le journal et le profil actuels seront remplacés par ceux du fichier. Exporte tes données actuelles avant de continuer si tu veux les conserver." confirmLabel="Restaurer la sauvegarde" onConfirm={confirmerRestauration} onCancel={() => setARestaurer(null)} />}
     {confirmation && <ConfirmDialog title="Supprimer définitivement toutes les données ?" description="Les mesures, injections, le journal et le profil de l’espace actif seront supprimés sur ce navigateur. Exporte une sauvegarde avant de continuer si tu souhaites pouvoir les restaurer." confirmLabel="Confirmer la suppression" onConfirm={supprimer} onCancel={() => setConfirmation(false)} />}
