@@ -40,3 +40,15 @@ test("deux onglets ne peuvent ni activer deux copies ni écraser une révision r
  second.verrouiller();
  await assert.rejects(unlocking,/verrouillé/);
 });
+
+test("une écriture IndexedDB interrompue ne publie pas de copie canonique",async(t)=>{
+ const vault=new CoffreLocal("quota");
+ const original=IDBObjectStore.prototype.put;
+ t.mock.method(IDBObjectStore.prototype,"put",function(this: IDBObjectStore,value:unknown,key?:IDBValidKey){
+  const request=original.call(this,value,key);
+  if(key==="quota") request.addEventListener("success",()=>this.transaction.abort());
+  return request;
+ });
+ await assert.rejects(()=>vault.migrer(phrase,()=>source,source),/interrompue/);
+ await assert.rejects(()=>vault.deverrouiller(phrase),/indisponible/);
+});
