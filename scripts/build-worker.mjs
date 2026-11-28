@@ -1,8 +1,17 @@
 import {readFile,writeFile,mkdir,readdir} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import path from 'node:path';
 const root=process.cwd(),assets={};
 const types={'.xml':'application/xml;charset=utf-8','.md':'text/markdown;charset=utf-8','.csv':'text/csv;charset=utf-8','.html':'text/html;charset=utf-8','.js':'application/javascript;charset=utf-8','.css':'text/css;charset=utf-8','.json':'application/json;charset=utf-8','.txt':'text/plain;charset=utf-8','.svg':'image/svg+xml','.ico':'image/x-icon','.png':'image/png','.woff2':'font/woff2','.jpg':'image/jpeg','.webp':'image/webp'};
-async function walk(dir){for(const f of await readdir(dir,{withFileTypes:true})){const file=path.join(dir,f.name);if(f.isDirectory())await walk(file);else{const key='/'+path.relative(path.join(root,'out'),file).split(path.sep).join('/');assets[key]={type:types[path.extname(file)]||'application/octet-stream',body:(await readFile(file)).toString('base64')};}}}
+async function walk(dir){for(const f of await readdir(dir,{withFileTypes:true})){const file=path.join(dir,f.name);if(f.isDirectory())await walk(file);else{const key='/'+path.relative(path.join(root,'out'),file).split(path.sep).join('/');const bytes=await readFile(file);
+ const scriptHashes=[];
+ if(key.endsWith('.html')){
+   const html=bytes.toString('utf8').replace(/\r\n?/g,'\n');
+   for(const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
+     if(!/\ssrc\s*=/i.test(match[1]) && match[2]) scriptHashes.push("'sha256-"+createHash('sha256').update(match[2]).digest('base64')+"'");
+   }
+ }
+ assets[key]={...(scriptHashes.length?{scriptHashes:[...new Set(scriptHashes)]}:{}),type:types[path.extname(file)]||'application/octet-stream',body:bytes.toString('base64')};}}}
 await walk(path.join(root,'out'));
 if(!assets['/index.html']||!assets['/account/index.html'])throw new Error('Export statique incomplet');
 const manifest=JSON.parse(await readFile('.openai/hosting.json','utf8'));

@@ -1,7 +1,16 @@
 import {cloudRoute} from './diabia-cloud.mjs';
 const JSON_HEADERS = {"Content-Type":"application/json;charset=utf-8","Cache-Control":"private, no-store","Vary":"Cookie","X-Content-Type-Options":"nosniff"};
 /** Ce module est réservé à l'entrée Sites : l'identité est injectée par son proxy authentifié. */
-export function sessionUtilisateur(request) {
+export async function sessionUtilisateur(request, env = {}) {
+  const secret = env.DIABIA_PROXY_SECRET;
+  const presented = request.headers.get("X-Diabia-Proxy-Secret");
+  if (typeof secret !== "string" || secret.length < 32 || !presented || presented.length !== secret.length) return null;
+  const digest = value => crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  const [expected, received] = await Promise.all([digest(secret), digest(presented)]);
+  const actual = new Uint8Array(received);
+  let difference = 0;
+  new Uint8Array(expected).forEach((byte, i) => { difference |= byte ^ actual[i]; });
+  if (difference !== 0) return null;
   const id=request.headers.get("oai-authenticated-user-id"),email=request.headers.get("oai-authenticated-user-email");
   if(!id||!email||id.length>256||email.length>512)return null;
   let name=request.headers.get("oai-authenticated-user-full-name")||"";
@@ -29,7 +38,7 @@ export function createHandler(assets) {
   const external=await cloudRoute(request,env);if(external)return external;
   if(url.pathname==="/api/session"){
    if(request.method!=="GET")return new Response(JSON.stringify({error:"Méthode non autorisée"}),{status:405,headers:{...JSON_HEADERS,Allow:"GET"}});
-   const user=sessionUtilisateur(request);
+   const user=await sessionUtilisateur(request,env);
    return new Response(JSON.stringify(user?{authenticated:true,user,provider:"chatgpt",storage:"local"}:{authenticated:false,provider:"chatgpt"}),{status:user?200:401,headers:JSON_HEADERS});
   }
   if(url.pathname.startsWith("/api/"))return new Response(JSON.stringify({error:"Ce service n’est pas encore configuré sur la démonstration."}),{status:503,headers:JSON_HEADERS});
@@ -44,6 +53,6 @@ export function createHandler(assets) {
   const entry=assets[route]||assets["/404.html"]||assets["/404/index.html"];
   if(!entry)return new Response("Page introuvable",{status:404});
   const bytes=Uint8Array.from(atob(entry.body),c=>c.charCodeAt(0));
-  return new Response(request.method==="HEAD"?null:bytes,{status:assets[route]?200:404,headers:{"Content-Type":entry.type,"Cache-Control":route.startsWith("/_next/static/")?"public, max-age=31536000, immutable":"private, max-age=0, must-revalidate","X-Content-Type-Options":"nosniff","Referrer-Policy":"strict-origin-when-cross-origin","Permissions-Policy":"camera=(), microphone=(), geolocation=()","Content-Security-Policy":"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"}});
+  return new Response(request.method==="HEAD"?null:bytes,{status:assets[route]?200:404,headers:{"Content-Type":entry.type,"Cache-Control":route.startsWith("/_next/static/")?"public, max-age=31536000, immutable":"private, max-age=0, must-revalidate","X-Content-Type-Options":"nosniff","Referrer-Policy":"strict-origin-when-cross-origin","Permissions-Policy":"camera=(), microphone=(), geolocation=()","Content-Security-Policy":`default-src 'self'; script-src 'self' ${(entry.scriptHashes || []).join(" ")}; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`}});
  }
 }

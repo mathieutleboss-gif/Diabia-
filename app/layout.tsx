@@ -1,3 +1,4 @@
+import {connection} from "next/server";
 import type { Metadata } from "next";
 import "./globals.css";
 import SessionProvider from "./components/SessionProvider";
@@ -9,11 +10,12 @@ export const metadata: Metadata = {
   description: "Un tableau de bord local pour mieux comprendre ses données glycémiques.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  if (process.env.DIABIA_SITE_EXPORT !== "1") await connection();
   return (
     <html lang="fr" className="h-full antialiased">
       <body className="min-h-full flex flex-col">

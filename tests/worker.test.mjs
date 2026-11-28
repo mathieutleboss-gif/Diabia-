@@ -4,8 +4,15 @@ import {createHandler,sessionUtilisateur} from '../worker/handler.mjs';
 const assets={'/index.html':{type:'text/html',body:btoa('<h1>Accueil</h1>')},'/account/index.html':{type:'text/html',body:btoa('Compte')},'/404.html':{type:'text/html',body:btoa('Absent')}};
 test('la session requiert une identité serveur complète et ne se met pas en cache',async()=>{
  const app=createHandler(assets);let r=await app.fetch(new Request('https://site.test/api/session'));assert.equal(r.status,401);assert.equal(r.headers.get('Cache-Control'),'private, no-store');
- r=await app.fetch(new Request('https://site.test/api/session',{headers:{'oai-authenticated-user-id':'A','oai-authenticated-user-email':'exemple@example.test','oai-authenticated-user-full-name':'Pr%C3%A9nom','oai-authenticated-user-full-name-encoding':'percent-encoded-utf-8'}}));assert.equal(r.status,200);assert.equal((await r.json()).user.name,'Prénom');
- assert.equal(sessionUtilisateur(new Request('https://site.test/',{headers:{'oai-authenticated-user-id':'A'}})),null);
+ const env={DIABIA_PROXY_SECRET:'secret-fictif-uniquement-pour-le-test'};
+ const headers={'oai-authenticated-user-id':'A','oai-authenticated-user-email':'exemple@example.test','oai-authenticated-user-full-name':'Pr%C3%A9nom','oai-authenticated-user-full-name-encoding':'percent-encoded-utf-8'};
+ const session=(headers,env)=>app.fetch(new Request('https://site.test/api/session',{headers}),env);
+ assert.equal((await session(headers,env)).status,401);
+ headers['X-Diabia-Proxy-Secret']=env.DIABIA_PROXY_SECRET;
+ assert.equal((await session(headers,{})).status,401);
+ assert.equal((await session(headers,{DIABIA_PROXY_SECRET:'x'.repeat(env.DIABIA_PROXY_SECRET.length)})).status,401);
+ r=await session(headers,env);assert.equal(r.status,200);assert.equal((await r.json()).user.name,'Prénom');
+ assert.equal(await sessionUtilisateur(new Request('https://site.test/',{headers:{'oai-authenticated-user-id':'A','X-Diabia-Proxy-Secret':env.DIABIA_PROXY_SECRET}}),env),null);
  assert.equal((await app.fetch(new Request('https://site.test/api/session',{method:'POST'}))).status,405);
 });
 test('les ressources exactes, redirections et erreurs sont servies sans fallback trompeur',async()=>{
