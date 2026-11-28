@@ -4,7 +4,7 @@ import {cloudRoute} from '../worker/diabia-cloud.mjs';
 const env={DIABIA_SUPABASE_URL:'https://provider.example.test',DIABIA_SUPABASE_KEY:'public-test-key',DIABIA_REMOTE_HEALTH_APPROVED:'true'};
 function request(path,method='GET',data,headers={}){return new Request('https://diabia.example.test'+path,{method,headers:{...(method!=='GET'?{origin:'https://diabia.example.test','content-type':'application/json'}:{}),...headers},...(data?{body:JSON.stringify(data)}:{})});}
 test('aucun compte ni stockage distant actif sans configuration et approbation',async()=>{
- assert.deepEqual(await(await cloudRoute(request('/api/auth/config'),{})).json(),{available:false,syncAvailable:false});
+ assert.deepEqual(await(await cloudRoute(request('/api/auth/config'),{})).json(),{available:false,syncAvailable:false,proxyAvailable:false});
  assert.equal((await cloudRoute(request('/api/auth/login','POST',{email:'a@example.test',password:'test'}),{})).status,503);
  assert.equal((await cloudRoute(request('/api/sync'),{...env,DIABIA_REMOTE_HEALTH_APPROVED:'false'})).status,503);
 });

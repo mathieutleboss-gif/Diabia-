@@ -109,10 +109,14 @@ async function assistantRoute(request,c,env){
  return typeof answer==='string'&&answer.trim()?json({reponse:choix.includes(answer.trim())?answer.trim():choix[1],mode:'demo'},200,session.set):json({error:'Réponse vide.'},502,session.set);
 }
 
+export function proxyConfigure(env) {
+ return typeof env?.DIABIA_PROXY_SECRET === 'string' && env.DIABIA_PROXY_SECRET.length >= 32;
+}
+
 /** Aucun en-tête d'identité du navigateur n'est utilisé : le fournisseur vérifie le jeton. */
 export async function cloudRoute(request,env){
  const url=new URL(request.url),p=url.pathname,c=conf(env);
- if(p==='/api/auth/config')return request.method==='GET'?json({available:!!c,syncAvailable:!!c?.sync}):json({error:'Méthode non autorisée'},405);
+ if(p==='/api/auth/config')return request.method==='GET'?json({available:!!c,syncAvailable:!!c?.sync,proxyAvailable:proxyConfigure(env)}):json({error:'Méthode non autorisée'},405);
  if(!p.startsWith('/api/auth/')&&p!=='/api/cloud/session'&&p!=='/api/sync'&&p!=='/api/sync-test'&&p!=='/api/assistant'&&!p.startsWith('/api/account/'))return null;
  if(!c)return json({error:'Comptes Diabia en attente de configuration du service de connexion.'},503);
  if(request.method!=='GET'&&request.headers.get('origin')!==url.origin)return json({error:'Origine non autorisée.'},403);

@@ -1,10 +1,10 @@
-import {cloudRoute} from './diabia-cloud.mjs';
+import {cloudRoute,proxyConfigure} from './diabia-cloud.mjs';
 const JSON_HEADERS = {"Content-Type":"application/json;charset=utf-8","Cache-Control":"private, no-store","Vary":"Cookie","X-Content-Type-Options":"nosniff"};
 /** Ce module est réservé à l'entrée Sites : l'identité est injectée par son proxy authentifié. */
 export async function sessionUtilisateur(request, env = {}) {
   const secret = env.DIABIA_PROXY_SECRET;
   const presented = request.headers.get("X-Diabia-Proxy-Secret");
-  if (typeof secret !== "string" || secret.length < 32 || !presented || presented.length !== secret.length) return null;
+  if (!proxyConfigure(env) || !presented || presented.length !== secret.length) return null;
   const digest = value => crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   const [expected, received] = await Promise.all([digest(secret), digest(presented)]);
   const actual = new Uint8Array(received);

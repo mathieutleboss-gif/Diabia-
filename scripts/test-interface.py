@@ -20,7 +20,7 @@ def run():
     def offline(route):
         url = route.request.url
         if url == origin + "/api/auth/config":
-            data = {"available": False}
+            data = {"available": False, "proxyAvailable": True}
         elif url == origin + "/api/session":
             data = {"authenticated": True, "user": {"id": "fiction", "email": "fictif@example.invalid"}}
         elif url.startswith(origin + "/api/"):
@@ -129,6 +129,24 @@ def run():
                 slowest = max(timings, key=timings.get)
                 print(f"Ouverture locale la plus lente : {slowest} ({timings[slowest]} ms)", flush=True)
                 page.close()
+            page = browser.new_page()
+            page.route("**/*", offline)
+            page.route(origin + "/api/auth/config", lambda route: route.fulfill(
+                json={"available": True, "syncAvailable": False, "proxyAvailable": False}))
+            page.route(origin + "/api/cloud/session", lambda route: route.fulfill(json={
+                "authenticated": True, "provider": "diabia", "syncAvailable": False,
+                "user": {"id": "compte-fictif", "email": "compte@example.invalid", "name": "Utilisateur fictif"}}))
+            proxy_requests = []
+            page.on("request", lambda req: proxy_requests.append(req.url) if req.url == origin + "/api/session" else None)
+            page.goto(origin + "/account/")
+            expect(page.get_by_role("button", name="Exporter les données en ligne")).to_be_visible()
+            page.route(origin + "/api/auth/config", lambda route: route.fulfill(
+                json={"available": False, "syncAvailable": False, "proxyAvailable": False}))
+            page.reload()
+            expect(page.get_by_role("button", name="Continuer dans l’espace local sans compte")).to_be_visible()
+            expect(page.get_by_role("link", name="Créer un compte ou se connecter avec ChatGPT")).to_have_count(0)
+            assert not proxy_requests
+            page.close()
             browser.close()
     finally:
         server.terminate()
