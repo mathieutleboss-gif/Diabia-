@@ -4717,5 +4717,31 @@
       "message": "JSX element not internationalized: 'Restaurer une conversation chiffrée'.  You should support different languages in your website or app with internationalization. Instead, use packages such as `i18next` in order to internationalize your elements."
     },
     "digest": "e3f24324f44c6a520e1c7171522fbfc5d977de2436735bf804d19d3ed9c9a69f"
+  },
+  {
+    "check_id": "tmp.tmp.Mvs9ccnxBm.python.lang.security.audit.httpsconnection-detected",
+    "path": "recette/ia/groq_recette.py",
+    "line": 52,
+    "column": 12,
+    "severity": "information",
+    "context": "http.client.HTTPSConnection(\"api.groq.com\", timeout=15)",
+    "justification": "Python 3.12 vérifie le certificat et le nom de la destination HTTPS fixe par défaut.",
+    "extra": {
+      "message": "The HTTPSConnection API has changed frequently with minor releases of Python. Ensure you are using the API for your version of Python securely. For example, Python 3 versions prior to 3.4.3 will not verify SSL certificates by default. See https://docs.python.org/3/library/http.client.html#http.client.HTTPSConnection for more information."
+    },
+    "digest": "d7ead6283a9fec3ea7a5b239add90369ac7441fdb2011aae58b26bfd7f2f4de3"
+  },
+  {
+    "check_id": "tmp.tmp.Mvs9ccnxBm.generic.secrets.gitleaks.generic-api-key",
+    "path": "recette/ia/semantique.py",
+    "line": 14,
+    "column": 24,
+    "severity": "information",
+    "context": "2c3387be76557bd40970cec13153b3bbf80407865484b209e655e5e4729076b8",
+    "justification": "Empreinte SHA-256 publique du modèle.",
+    "extra": {
+      "message": "A gitleaks generic-api-key was detected which attempts to identify hard-coded credentials.  It is not recommended to store credentials in source-code, as this risks secrets being leaked  and used by either an internal or external malicious adversary. It is recommended to use  environment variables to securely provide credentials or retrieve credentials from a  secure vault or HSM (Hardware Security Module). This rule can introduce a lot of false positives,  it is not recommended to be used in PR comments."
+    },
+    "digest": "ab17f34c049b490633f2b330c3f46d1ef475093304b2abebea6a1f2a93d1869f"
   }
 ]
