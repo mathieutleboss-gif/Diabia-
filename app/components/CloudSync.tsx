@@ -64,7 +64,7 @@ export default function CloudSync({children}:{children:React.ReactNode}){
  }
  const actions=useRef({save:()=>save(false),check});useEffect(()=>{actions.current={save:()=>save(false),check};});
  useEffect(()=>{
-  state.current={active:enabled,generation:state.current.generation+1,running:false,paused:false,dirty:false,saved:'',remote:null};setBusy(false);setConflict(false);setError('');if(!enabled){setStatus('Synchronisation non activée');return;}
+  state.current={active:enabled,generation:state.current.generation+1,running:false,paused:false,dirty:false,saved:'',remote:null};if(!enabled)return;
   void actions.current.check();
   function change(event:Event){edits.current++;if(event instanceof CustomEvent&&event.detail?.action==='clear-local'){pause('Données locales effacées : synchronisation mise en pause');return;}try{state.current.dirty=signature(exporterDonneesLocales())!==state.current.saved;if(state.current.dirty&&!state.current.running)queue();}catch{}}
   function storage(event:StorageEvent){const prefix=`diabia:compte:${encodeURIComponent(namespace)}:`;if(event.key!==null&&!event.key.startsWith(prefix))return;if(event.key?.endsWith('diabia_sync_meta')||event.key?.endsWith('diabia_storage_probe'))return;if(event.newValue===null){edits.current++;pause('Données effacées dans un autre onglet : synchronisation mise en pause');return;}change(event);}

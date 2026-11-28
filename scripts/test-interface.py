@@ -2,24 +2,11 @@
 import json
 import re
 import shutil
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from subprocess import Popen, PIPE
 from pathlib import Path
-from threading import Thread
 from time import perf_counter
 
 from playwright.sync_api import expect, sync_playwright
-
-
-class StaticFiles(SimpleHTTPRequestHandler):
-    def copyfile(self, source, outputfile):
-        try:
-            super().copyfile(source, outputfile)
-        except (BrokenPipeError, ConnectionResetError):
-            pass  # Le navigateur a annulé le préchargement pendant la navigation.
-
-    def log_message(self, *args):
-        pass
 
 
 def run():
@@ -27,9 +14,8 @@ def run():
     pages = sorted(path.parent.relative_to(root).as_posix() for path in root.rglob("index.html")
                    if not path.parent.name.startswith("_"))
     assert "nutrition" in pages
-    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(StaticFiles, directory=str(root)))
-    Thread(target=server.serve_forever, daemon=True).start()
-    origin = f"http://127.0.0.1:{server.server_port}"
+    server = Popen(["node", "scripts/serve-test-worker.mjs"], stdout=PIPE, text=True)
+    origin = f"http://127.0.0.1:{int(server.stdout.readline())}"
 
     def offline(route):
         url = route.request.url
@@ -53,10 +39,16 @@ def run():
                 page.route("**/*", offline)
                 errors = []
                 page.on("pageerror", lambda error: errors.append(str(error)))
+                violations = []
+                page.expose_function("recordPolicyViolation", lambda directive: violations.append(directive))
+                page.add_init_script("document.addEventListener('securitypolicyviolation', e => window.recordPolicyViolation(e.effectiveDirective))")
                 timings = {}
                 for path in pages:
                     start = perf_counter()
                     response = page.goto(f"{origin}/{path}/")
+                    policy = response.headers["content-security-policy"]
+                    scripts = next(part for part in policy.split(";") if part.strip().startswith("script-src "))
+                    assert "'unsafe-inline'" not in scripts and "'sha256-" in scripts, path
                     assert response.ok, (path, response.status)
                     expect(page.locator("main").first).to_be_visible()
                     expect(page.get_by_text("Ouverture de ton espace Diabia…")).to_have_count(0)
@@ -65,11 +57,11 @@ def run():
                 page.goto(origin + "/nutrition/")
                 page.locator("#food-search").fill("fenouil")
                 photo = page.get_by_role("img", name="Photographie illustrative : Fenouil, cru")
-                expect(photo).to_have_attribute("src", "/foods/ciqual-20028.jpg")
+                expect(photo).to_have_attribute("src", origin + "/foods/ciqual-20028.jpg")
                 photo.scroll_into_view_if_needed()
                 page.wait_for_function(
                     """() => {
-                        const image = document.querySelector('img[src="/foods/ciqual-20028.jpg"]');
+                        const image = document.querySelector('img[src$="/foods/ciqual-20028.jpg"]');
                         return image?.complete && image.naturalWidth > 0;
                     }"""
                 )
@@ -107,6 +99,31 @@ def run():
                 page.goto(origin + "/assistant/")
                 page.get_by_role("button", name="Lire l’exemple local").click()
                 expect(page.get_by_text("Exemple local ·", exact=False)).to_contain_text("100")
+                page.goto(origin + "/account/reset-password/#token_hash=preuve-fictive&type=recovery")
+                password = page.get_by_label("Nouveau mot de passe", exact=True)
+                confirmation = page.get_by_label("Confirmer le mot de passe", exact=True)
+                expect(password).to_be_visible()
+                expect(page).to_have_url(origin + "/account/reset-password/")
+                submissions = []
+
+                def reset(route):
+                    submissions.append(route.request.post_data_json)
+                    return route.fulfill(json={"ok": True})
+
+                page.route(origin + "/api/auth/password", reset)
+                password.fill("mot-de-passe-de-recette")
+                confirmation.fill("confirmation-differente")
+                page.get_by_role("button", name="Enregistrer le nouveau mot de passe").click()
+                expect(page.locator("main").get_by_role("alert")).to_contain_text("ne correspondent pas")
+                assert submissions == []
+                confirmation.fill("mot-de-passe-de-recette")
+                page.get_by_role("button", name="Enregistrer le nouveau mot de passe").click()
+                expect(page.get_by_text("Ton accès est confirmé.")).to_be_visible()
+                assert submissions == [{"token_hash": "preuve-fictive", "password": "mot-de-passe-de-recette",
+                                        "confirmation": "mot-de-passe-de-recette"}]
+                page.reload()
+                expect(page.locator("main").get_by_role("alert")).to_contain_text("absent")
+                assert not violations, violations
                 assert not errors, errors
                 print(f"{width}px : {len(pages)} routes et parcours nutrition validés", flush=True)
                 slowest = max(timings, key=timings.get)
@@ -114,8 +131,8 @@ def run():
                 page.close()
             browser.close()
     finally:
-        server.shutdown()
-        server.server_close()
+        server.terminate()
+        server.wait(timeout=10)
 
 
 if __name__ == "__main__":

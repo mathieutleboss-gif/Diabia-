@@ -64,3 +64,20 @@ for(const flow of ['hash','pkce'])test(`récupération ${flow} : seul le compte 
  };
  try{const d={password,confirmation:password,...(flow==='hash'?{token_hash:hash}:{code:'synthetic-code'})};const r=await cloudRoute(req('/api/auth/password',d,'__Host-diabia-access=another-account; __Host-diabia-pkce=synthetic-verifier; __Host-diabia-flow=recovery'),env);assert.equal(r.status,200);assert.deepEqual(await r.json(),{ok:true});assert.ok(changed&&revoked);assert.ok(r.headers.getSetCookie().every(c=>c.includes('Max-Age=0')));}finally{global.fetch=original;}
 });
+
+test('une révocation indisponible après modification est signalée et les cookies sont effacés',async(t)=>{
+ const requests=[];
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+  const path=new URL(url).pathname;
+  requests.push([options.method,path]);
+  if(path.endsWith('/verify'))return Response.json({access_token:'synthetic-recovery'});
+  if(path.endsWith('/user'))return Response.json({id:'synthetic-owner'});
+  return new Response(null,{status:503});
+ });
+ const result=await cloudRoute(req('/api/auth/password',{token_hash:hash,password,confirmation:password}),env);
+ assert.equal(result.status,200);
+ assert.match((await result.json()).warning,/fermeture/);
+ assert.deepEqual(requests,[['POST','/auth/v1/verify'],['GET','/auth/v1/user'],['PUT','/auth/v1/user'],['POST','/auth/v1/logout']]);
+ assert.ok(result.headers.getSetCookie().length>0);
+ assert.ok(result.headers.getSetCookie().every(cookie=>cookie.includes('Max-Age=0')));
+});

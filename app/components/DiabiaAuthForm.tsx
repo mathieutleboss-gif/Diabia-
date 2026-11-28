@@ -3,10 +3,10 @@ import {useEffect,useState} from 'react';
 import {fieldClassName,primaryButtonClassName,FormField} from './PageShell';
 const COOLDOWN='diabia:auth-email-retry-until';
 export default function DiabiaAuthForm({onConnected}:{onConnected:()=>void}){
- const [mode,setMode]=useState<'login'|'signup'|'recover'>('login'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[confirmation,setConfirmation]=useState(''),[error,setError]=useState(''),[message,setMessage]=useState(''),[loading,setLoading]=useState(false);
- const [retryUntil,setRetryUntil]=useState(0),[now,setNow]=useState(0);
+ const [mode,setMode]=useState<'login'|'signup'|'recover'>(()=>new URL(window.location.href).searchParams.get('recover')==='1'?'recover':'login'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[confirmation,setConfirmation]=useState(''),[error,setError]=useState(''),[message,setMessage]=useState(''),[loading,setLoading]=useState(false);
+ const [retryUntil,setRetryUntil]=useState(()=>{try{const value=Number(localStorage.getItem(COOLDOWN));return Number.isFinite(value)&&value<Date.now()+86400000?value:0;}catch{return 0;}}),[now,setNow]=useState(Date.now);
  const remaining=Math.max(0,Math.ceil((retryUntil-now)/1000)),emailPaused=mode!=='login'&&remaining>0;
- useEffect(()=>{if(new URL(window.location.href).searchParams.get('recover')==='1')setMode('recover');function read(){setNow(Date.now());try{const n=Number(localStorage.getItem(COOLDOWN));if(Number.isFinite(n)&&n<Date.now()+86400000)setRetryUntil(n);}catch{}}read();window.addEventListener('storage',read);const timer=setInterval(()=>setNow(Date.now()),1000);return()=>{clearInterval(timer);window.removeEventListener('storage',read);};},[]);
+ useEffect(()=>{function read(){setNow(Date.now());try{const n=Number(localStorage.getItem(COOLDOWN));if(Number.isFinite(n)&&n<Date.now()+86400000)setRetryUntil(n);}catch{}}window.addEventListener('storage',read);const timer=setInterval(()=>setNow(Date.now()),1000);return()=>{clearInterval(timer);window.removeEventListener('storage',read);};},[]);
  function pause(seconds:number){const until=Date.now()+seconds*1000;setRetryUntil(until);setNow(Date.now());try{localStorage.setItem(COOLDOWN,String(until));}catch{}}
  async function submit(e:React.FormEvent){e.preventDefault();if(loading||emailPaused)return;if(mode==='signup'&&password!==confirmation){setError('Les mots de passe ne correspondent pas.');return;}setLoading(true);setError('');setMessage('');try{
   const r=await fetch(`/api/auth/${mode}`,{method:'POST',credentials:'same-origin',signal:AbortSignal.timeout(20000),headers:{'Content-Type':'application/json'},body:JSON.stringify({email,...(mode==='recover'?{}:{password})})});const d=await r.json();

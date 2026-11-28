@@ -11,6 +11,7 @@ const eslintConfig = defineConfig([
     ".next/**",
     "out/**",
     "build/**",
+    "dist/server/index.js", // Worker généré depuis les sources vérifiées.
     ".test-dist/**",
     "next-env.d.ts",
   ]),

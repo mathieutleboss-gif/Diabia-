@@ -2,7 +2,7 @@ name: Verify Diabia
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, recette/pre-production]
 permissions:
   contents: read
 jobs:
@@ -17,10 +17,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm audit --audit-level=high
+      - run: npm run lint -- --max-warnings=0
       - run: npm test
       - run: bash scripts/test-rls.sh
       - run: npx tsc --noEmit
       - run: npm run build
+      - run: node scripts/test-next-csp.mjs
       - run: npm run build:site
       - uses: actions/setup-python@v5
         with:
