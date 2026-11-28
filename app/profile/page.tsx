@@ -5,7 +5,7 @@ import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ProfilDiabia } from "../../lib/analyses/types";
 import { sauvegardeValide } from "../../lib/sauvegarde";
 import { LIMITES_SAISIE } from "../../lib/saisie";
-import { exporterDonneesLocales, lireValeurLocale, restaurerDonneesLocales, sauvegarderLocal, supprimerDonneesLocales } from "../../lib/storage";
+import { lireSauvegardeBrute, exporterDonneesLocales, lireValeurLocale, restaurerDonneesLocales, sauvegarderLocal, supprimerDonneesLocales } from "../../lib/storage";
 import { STORAGE_KEYS } from "../../lib/storageKeys";
 import { normaliserProfil } from "../../lib/validation";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -109,7 +109,10 @@ function DataControls() {
         setARestaurer(contenu);
         setArchive(null);
       } else {
-        const contenu = await chiffrerSauvegarde(exporterDonneesLocales(),phrase);
+        const source = lireSauvegardeBrute();
+        const contenu = await chiffrerSauvegarde(source,phrase);
+        const relu = await dechiffrerSauvegarde(contenu,phrase);
+        if (JSON.stringify(relu) !== JSON.stringify(source)) throw new Error("Copie incomplète");
         telecharger(contenu,`diabia-chiffre-${new Date().toISOString().slice(0,10)}.json`);
         setSucces("Sauvegarde chiffrée proposée au téléchargement.");
       }

@@ -10,6 +10,14 @@ function stockage() {
   const key = (cle: string) => espace === null ? cle : `diabia:${espace}:${cle}`;
   return { getItem: (cle: string) => localStorage.getItem(key(cle)), setItem: (cle: string,value: string) => localStorage.setItem(key(cle),value), removeItem: (cle: string) => localStorage.removeItem(key(cle)) };
 }
+function versionLocale() {
+  const raw = stockage().getItem(STORAGE_KEYS.version);
+  if (raw === null) return 0;
+  if (!/^\d+$/.test(raw) || Number(raw) > STORAGE_VERSION) {
+    throw new Error("Version du stockage local non prise en charge.");
+  }
+  return Number(raw);
+}
 export function sauvegardeHistoriqueNavigateur() {
   const lire = (key: string, fallback: string) => JSON.parse(localStorage.getItem(key) || fallback) as unknown;
   const value = { version: 2, mesures: lire(STORAGE_KEYS.mesures,"[]"),journal:lire(STORAGE_KEYS.journal,"[]"),profil:lire(STORAGE_KEYS.profil,"{}"),injections:lire(STORAGE_KEYS.injections,"[]") };
@@ -49,6 +57,7 @@ export function sauvegarderLocal(key: string, value: unknown, options: { notifie
   if (typeof window === "undefined") return false;
 
   try {
+    versionLocale();
     if ([STORAGE_KEYS.mesures, STORAGE_KEYS.journal, STORAGE_KEYS.profil, STORAGE_KEYS.injections].some(cle => cle === key)) {
       const raw = stockage().getItem(key);
       if (raw !== null) {
@@ -92,11 +101,10 @@ function migrerEntreesDatees(value: unknown): unknown[] | null {
 export function migrerStockageLocal(): boolean {
   if (typeof window === "undefined") return false;
   try {
-    const version = Number(stockage().getItem(STORAGE_KEYS.version) || 0);
-    if (version >= STORAGE_VERSION) return true;
-    const mesures = migrerEntreesDatees(lireJsonLocal(STORAGE_KEYS.mesures, null));
-    const journal = migrerEntreesDatees(lireJsonLocal(STORAGE_KEYS.journal, null));
-
+    if (versionLocale() === STORAGE_VERSION) return true;
+    const source = lireSauvegardeBrute();
+    const mesures = migrerEntreesDatees(source.mesures);
+    const journal = migrerEntreesDatees(source.journal);
     if (mesures !== null && stockage().getItem(STORAGE_KEYS.mesures) !== null) {
       stockage().setItem(STORAGE_KEYS.mesures, JSON.stringify(mesures));
     }
@@ -110,11 +118,17 @@ export function migrerStockageLocal(): boolean {
   }
 }
 
-export function exporterDonneesLocales() {
+export function lireSauvegardeBrute() {
   if (typeof window === "undefined") throw new Error("Le stockage local n’est pas accessible.");
-  const lire = (key: string, fallback: string) => JSON.parse(stockage().getItem(key) || fallback) as unknown;
+  const lire = (key: string, fallback: string) => JSON.parse(stockage().getItem(key) ?? fallback) as unknown;
+  versionLocale();
   const donnees = { version: STORAGE_VERSION, exporteLe: new Date().toISOString(), injections: lire(STORAGE_KEYS.injections,"[]"), mesures: lire(STORAGE_KEYS.mesures,"[]"), journal: lire(STORAGE_KEYS.journal,"[]"), profil: lire(STORAGE_KEYS.profil,"{}") };
   if (!sauvegardeValide(donnees)) throw new Error("Les données locales doivent être vérifiées avant de générer une sauvegarde restaurable.");
+  return donnees;
+}
+
+export function exporterDonneesLocales() {
+  const donnees = lireSauvegardeBrute();
   return { ...donnees, injections: normaliserInjections(donnees.injections), mesures: normaliserMesures(donnees.mesures), journal: normaliserJournal(donnees.journal), profil: normaliserProfil(donnees.profil) };
 }
 
@@ -122,6 +136,7 @@ export function supprimerDonneesLocales(): boolean {
   if (typeof window === "undefined") return false;
   const cles = [STORAGE_KEYS.injections, STORAGE_KEYS.mesures, STORAGE_KEYS.journal, STORAGE_KEYS.profil, STORAGE_KEYS.version, STORAGE_KEYS.nutrition, "diabia_sync_meta"];
   try {
+    versionLocale();
     const avant = cles.map(cle => [cle, stockage().getItem(cle)] as const);
     try { for (const cle of cles) stockage().removeItem(cle); }
     catch {
@@ -146,6 +161,7 @@ export function restaurerDonneesLocales(value: unknown): boolean {
     });
   };
   try {
+    versionLocale();
     const mesures = uniques(normaliserMesures(value.mesures)).map(m => ({...m, glycemie: Number(String(m.glycemie).replace(",", "."))}));
     const journal = uniques(normaliserJournal(value.journal));
     const injections = uniques(normaliserInjections(value.injections));
@@ -176,6 +192,9 @@ export function restaurerDonneesLocales(value: unknown): boolean {
 export function verifierStockage(): "ok" | "bloque" | "corrompu" {
   if (typeof window === "undefined") return "ok";
   try {
+    if (stockage().getItem(STORAGE_KEYS.version) !== null) {
+      try { versionLocale(); } catch { return "corrompu"; }
+    }
     for (const key of [STORAGE_KEYS.mesures, STORAGE_KEYS.journal, STORAGE_KEYS.profil, STORAGE_KEYS.injections]) {
       const raw = stockage().getItem(key);
       if (raw !== null) {
