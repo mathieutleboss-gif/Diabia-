@@ -15,7 +15,7 @@ def identity(result):
         offset = sum(map(len, lines[:start["line"]-1])) + start["col"]-1
         stop = sum(map(len, lines[:end["line"]-1])) + end["col"]-1
         digest = hashlib.sha256("".join(lines)[offset:stop].encode()).hexdigest()
-    rule = re.sub(r"^tmp\.[^.]+\.", "", result["check_id"])
+    rule = re.sub(r"^.*?(?=(?:javascript|typescript|python|bash|yaml|generic|html|json)\.)", "", result["check_id"])
     return rule, result["path"], extra["message"], digest
 
 scan = json.loads(Path(sys.argv[1]).read_text())

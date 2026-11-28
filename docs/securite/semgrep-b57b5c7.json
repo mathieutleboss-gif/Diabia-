@@ -4483,5 +4483,57 @@
       "message": "JSON stringify does not produce a stable key ordering, and should not be relied on for producing object keys. Consider using json-stable-stringify instead."
     },
     "digest": "b708ff5aedf76301966f54d74f2353d35da6541b671684b0b1730ae3c13796b5"
+  },
+  {
+    "check_id": "tmp.tmp.i6DjR8TrWB.typescript.react.portability.i18next.jsx-not-internationalized",
+    "path": "app/components/CoffreRecette.tsx",
+    "line": 79,
+    "column": 5,
+    "context": "<h2>Coffre chiffré de recette</h2",
+    "digest": "dd2069344b1cf9b72a0778e36b67b57eeca5efb68831e0c1d6834400459e0529",
+    "extra": {
+      "message": "JSX element not internationalized: 'Coffre chiffré de recette'.  You should support different languages in your website or app with internationalization. Instead, use packages such as `i18next` in order to internationalize your elements."
+    },
+    "severity": "information",
+    "justification": "Libellé JSX statique de la recette en français. Aucun contenu du coffre n’est interpolé."
+  },
+  {
+    "check_id": "tmp.tmp.i6DjR8TrWB.typescript.react.portability.i18next.jsx-not-internationalized",
+    "path": "app/components/CoffreRecette.tsx",
+    "line": 80,
+    "column": 5,
+    "context": "<label>Phrase du coffre <input type=\"password\" autoComplete=\"off\" minLength={12} maxLength={256}\n      value={phrase} onChange={event=>setPhrase(event.target.value)}/></l",
+    "digest": "0dd1edfeebd6208e5dc46af0e80d4ec31e8ff3f0d95fc48ea2f101cd5e53a36c",
+    "extra": {
+      "message": "JSX element not internationalized: 'Phrase du coffre '.  You should support different languages in your website or app with internationalization. Instead, use packages such as `i18next` in order to internationalize your elements."
+    },
+    "severity": "information",
+    "justification": "Libellé JSX statique de la recette en français. Aucun contenu du coffre n’est interpolé."
+  },
+  {
+    "check_id": "tmp.tmp.i6DjR8TrWB.typescript.react.portability.i18next.jsx-not-internationalized",
+    "path": "app/components/CoffreRecette.tsx",
+    "line": 82,
+    "column": 5,
+    "context": "<label>Copie de récupération <input type=\"file\" accept=\".json\" onChange={event=>setFile(event.target.files?.[0])}/></lab",
+    "digest": "11d56518222003ad99b06d0aea869c88b423c5f336017c8531f2bdf5c4bdb14c",
+    "extra": {
+      "message": "JSX element not internationalized: 'Copie de récupération '.  You should support different languages in your website or app with internationalization. Instead, use packages such as `i18next` in order to internationalize your elements."
+    },
+    "severity": "information",
+    "justification": "Libellé JSX statique de la recette en français. Aucun contenu du coffre n’est interpolé."
+  },
+  {
+    "check_id": "tmp.tmp.i6DjR8TrWB.typescript.react.portability.i18next.jsx-not-internationalized",
+    "path": "app/components/CoffreRecette.tsx",
+    "line": 87,
+    "column": 7,
+    "context": "<button disabled={!unlocked&&!busy} onClick={()=>{operation.current?.abort();vault.verrouiller();setUnlocked(false);setPhrase(\"\");}}>Verrouiller le coffre</b",
+    "digest": "f060c42d1e4638188bf3633ef904a19ac4035b3d5972dfcdc0144965d709658d",
+    "extra": {
+      "message": "JSX element not internationalized: 'Verrouiller le coffre'.  You should support different languages in your website or app with internationalization. Instead, use packages such as `i18next` in order to internationalize your elements."
+    },
+    "severity": "information",
+    "justification": "Libellé JSX statique de la recette en français. Aucun contenu du coffre n’est interpolé."
   }
 ]
