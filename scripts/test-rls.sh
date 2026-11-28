@@ -39,7 +39,9 @@ export PATH="$test_dir/bin:$PATH"
 age-keygen -o "$test_dir/key" 2>/dev/null
 AGE_RECIPIENT=$(age-keygen -y "$test_dir/key")
 export AGE_RECIPIENT
+if bash scripts/check-backup-age.sh; then exit 1; fi
 archive=$(bash scripts/backup-postgres.sh)
+bash scripts/check-backup-age.sh
 test "$(stat -c %a "$BACKUP_DIR/$archive")" = 600
 age --decrypt -i "$test_dir/key" "$BACKUP_DIR/$archive" |
   docker exec -i "$restore_db" pg_restore --exit-on-error -U postgres -d diabia_restore
@@ -48,6 +50,11 @@ if FIXTURE_DB=fixture-absente bash scripts/backup-postgres.sh; then exit 1; fi
 if flock "$BACKUP_DIR/.backup.lock" bash scripts/backup-postgres.sh; then exit 1; fi
 test "$(find "$BACKUP_DIR" -name '*.dump.age' | wc -l)" -eq 1
 test -z "$(find "$BACKUP_DIR" -name '.incomplete.*' -print -quit)"
+# Une archive tronquée doit échouer à l’authentification. Aucune restauration partielle.
+head -c -1 "$BACKUP_DIR/$archive" > "$test_dir/tronquee.age"
+if age --decrypt -i "$test_dir/key" "$test_dir/tronquee.age" >/dev/null; then exit 1; fi
+touch -d '2 days ago' "$BACKUP_DIR/$archive"
+if bash scripts/check-backup-age.sh; then exit 1; fi
 restored=$(docker exec "$restore_db" psql -XAt -v ON_ERROR_STOP=1 -U postgres -d diabia_restore   -c "select count(*) from public.diabia_snapshots where payload = '{\"fictif\":true}'")
 test "$restored" = 1
 docker exec -i "$restore_db" psql -X -v ON_ERROR_STOP=1 -U postgres -d diabia_restore >/dev/null <<'SQL'
