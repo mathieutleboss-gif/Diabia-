@@ -4535,5 +4535,187 @@
     },
     "severity": "information",
     "justification": "Libellé JSX statique de la recette en français. Aucun contenu du coffre n’est interpolé."
+  },
+  {
+    "check_id": "tmp.di-sast-rules.typescript.react.portability.i18next.jsx-not-internationalized",
+    "path": "app/assistant/Discussion.tsx",
+    "line": 78,
+    "column": 5,
+    "severity": "information",
+    "context": "<h2 className=\"text-xl font-semibold\">Discussion sur le calendrier fictif</h",
+    "justification": "Libellé JSX statique en français. Le signal concerne la localisation et ne désigne aucune insertion HTML non échappée.",
+    "extra": {
+      "message": "JSX element not internationalized: 'Discussion sur le calendrier fictif'.  You should support different languages in your website or app with internationalization. Instead, use packages such as `i18next` in order to internationalize your elements."
+    },
+    "digest": "19ee484bb8d805a4d81c97775e9ce8c98cd8e59c74aec7b953c4ae9fa82e279f"
+  },
+  {
+    "check_id": "tmp.di-sast-rules.typescript.react.portability.i18next.jsx-not-internationalized",
+    "path": "app/assistant/Discussion.tsx",
+    "line": 79,
+    "column": 5,
+    "severity": "information",
+    "context": "<p className=\"my-3 text-sm\">Tes questions restent en mémoire sur cet appareil jusqu’à la fermeture de la page. Utilise uniquement des exemples fictifs.</p>\n  ",
+    "justification": "Libellé JSX statique en français. Le signal concerne la localisation et ne désigne aucune insertion HTML non échappée.",
+    "extra": {
+      "message": "JSX element not internationalized: 'Tes questions restent en mémoire sur cet appareil jusqu’à la fermeture de la page. Utilise uniquement des exemples fictifs.'.  You should support different languages in your website or app with internationalization. Instead, use packages such as `i18next` in order to internationalize your elements."
+    },
+    "digest": "67512b58f2df63f6a0ad343237d09805b5a99b79651cc125b024f31d82af3d84"
+  },
+  {
+    "check_id": "tmp.di-sast-rules.typescript.react.portability.i18next.jsx-not-internationalized",
+    "path": "app/assistant/Discussion.tsx",
+    "line": 81,
+    "column": 5,
+    "severity": "information",
+    "context": "<label htmlFor=\"conversations\">Conversations</l",
+    "justification": "Libellé JSX statique en français. Le signal concerne la localisation et ne désigne aucune insertion HTML non échappée.",
+    "extra": {
+      "message": "JSX element not internationalized: 'Conversations'.  You should support different languages in your website or app with internationalization. Instead, use packages such as `i18next` in order to internationalize your elements."
+    },
+    "digest": "202bf10084c3bc8bd9569b53782594f4efd9d8fdc69d8b2a7bfdcf621b046b09"
+  },
+  {
+    "check_id": "tmp.di-sast-rules.typescript.react.portability.i18next.jsx-not-internationalized",
+    "path": "app/assistant/Discussion.tsx",
+    "line": 84,
+    "column": 48,
+    "severity": "information",
+    "context": "<button onClick={nouveau}>Nouvelle conversation</b",
+    "justification": "Libellé JSX statique en français. Le signal concerne la localisation et ne désigne aucune insertion HTML non échappée.",
+    "extra": {
+      "message": "JSX element not internationalized: 'Nouvelle conversation'.  You should support different languages in your website or app with internationalization. Instead, use packages such as `i18next` in order to internationalize your elements."
+    },
+    "digest": "77d4573cca20018961a9f7489986558c939316b019427446f8d7f5aae36984c0"
+  },
+  {
+    "check_id": "tmp.di-sast-rules.typescript.react.portability.i18next.jsx-not-internationalized",
+    "path": "app/assistant/Discussion.tsx",
+    "line": 84,
+    "column": 104,
+    "severity": "information",
+    "context": "<button onClick={supprimer}>Supprimer cette conversation</b",
+    "justification": "Libellé JSX statique en français. Le signal concerne la localisation et ne désigne aucune insertion HTML non échappée.",
+    "extra": {
+      "message": "JSX element not internationalized: 'Supprimer cette conversation'.  You should support different languages in your website or app with internationalization. Instead, use packages such as `i18next` in order to internationalize your elements."
+    },
+    "digest": "9c407c2a4d75d51cfd0e948ffb76a79d1d6e8e9cb333279d837b01ee0f8afa81"
+  },
+  {
+    "check_id": "tmp.di-sast-rules.typescript.react.portability.i18next.jsx-not-internationalized",
+    "path": "app/assistant/Discussion.tsx",
+    "line": 88,
+    "column": 52,
+    "severity": "information",
+    "context": "<summary>Graphique des mesures fictives (mg/dL)</s",
+    "justification": "Libellé JSX statique en français. Le signal concerne la localisation et ne désigne aucune insertion HTML non échappée.",
+    "extra": {
+      "message": "JSX element not internationalized: 'Graphique des mesures fictives (mg/dL)'.  You should support different languages in your website or app with internationalization. Instead, use packages such as `i18next` in order to internationalize your elements."
+    },
+    "digest": "83bd36f3aaadfbd80b6b0e1dd6cc728fa1db4eaa75e1105846db03a7e178d5cc"
+  },
+  {
+    "check_id": "tmp.di-sast-rules.typescript.react.portability.i18next.jsx-not-internationalized",
+    "path": "app/assistant/Discussion.tsx",
+    "line": 93,
+    "column": 7,
+    "severity": "information",
+    "context": "<label>Ta question<textarea className={fieldClassName} maxLength={600} value={question} onChange={e => saisir(e.target.value)}/></l",
+    "justification": "Libellé JSX statique en français. Le signal concerne la localisation et ne désigne aucune insertion HTML non échappée.",
+    "extra": {
+      "message": "JSX element not internationalized: 'Ta question'.  You should support different languages in your website or app with internationalization. Instead, use packages such as `i18next` in order to internationalize your elements."
+    },
+    "digest": "c04883106a39c264d7270832169df7fe1cb5839dd58a69478c48bda87a24d28b"
+  },
+  {
+    "check_id": "tmp.di-sast-rules.typescript.react.portability.i18next.jsx-not-internationalized",
+    "path": "app/assistant/Discussion.tsx",
+    "line": 95,
+    "column": 7,
+    "severity": "information",
+    "context": "<button className={primaryButtonClassName} disabled={!question.trim() || active.tours.length >= 2000}>Envoyer</b",
+    "justification": "Libellé JSX statique en français. Le signal concerne la localisation et ne désigne aucune insertion HTML non échappée.",
+    "extra": {
+      "message": "JSX element not internationalized: 'Envoyer'.  You should support different languages in your website or app with internationalization. Instead, use packages such as `i18next` in order to internationalize your elements."
+    },
+    "digest": "f14ba1a09e325b0dc2a4172750733790a92053efbaf13e8dc0aaf335093552e0"
+  },
+  {
+    "check_id": "tmp.di-sast-rules.typescript.react.portability.i18next.jsx-not-internationalized",
+    "path": "app/assistant/Discussion.tsx",
+    "line": 99,
+    "column": 52,
+    "severity": "information",
+    "context": "<button className=\"mt-4 underline\" onClick={exporter}>Exporter la synthèse fictive</bu",
+    "justification": "Libellé JSX statique en français. Le signal concerne la localisation et ne désigne aucune insertion HTML non échappée.",
+    "extra": {
+      "message": "JSX element not internationalized: 'Exporter la synthèse fictive'.  You should support different languages in your website or app with internationalization. Instead, use packages such as `i18next` in order to internationalize your elements."
+    },
+    "digest": "d411fe14fcead938bedff8e7e765a92a81fe3df4f99961e8f05753d45caff57a"
+  },
+  {
+    "check_id": "tmp.di-sast-rules.typescript.react.portability.i18next.jsx-not-internationalized",
+    "path": "app/assistant/Discussion.tsx",
+    "line": 100,
+    "column": 37,
+    "severity": "information",
+    "context": "<p>Conversation complète. Ouvre une nouvelle conversation pour continuer.</p>",
+    "justification": "Libellé JSX statique en français. Le signal concerne la localisation et ne désigne aucune insertion HTML non échappée.",
+    "extra": {
+      "message": "JSX element not internationalized: 'Conversation complète. Ouvre une nouvelle conversation pour continuer.'.  You should support different languages in your website or app with internationalization. Instead, use packages such as `i18next` in order to internationalize your elements."
+    },
+    "digest": "e2d7ac83ca3d2cc63e682d545692512e8e3ccda51cc2b1e5101f1d3ad0f6d581"
+  },
+  {
+    "check_id": "tmp.di-sast-rules.typescript.react.portability.i18next.jsx-not-internationalized",
+    "path": "app/assistant/Discussion.tsx",
+    "line": 101,
+    "column": 31,
+    "severity": "information",
+    "context": "<summary>Sauvegarder ou retrouver une conversation</s",
+    "justification": "Libellé JSX statique en français. Le signal concerne la localisation et ne désigne aucune insertion HTML non échappée.",
+    "extra": {
+      "message": "JSX element not internationalized: 'Sauvegarder ou retrouver une conversation'.  You should support different languages in your website or app with internationalization. Instead, use packages such as `i18next` in order to internationalize your elements."
+    },
+    "digest": "24d0fec07aed64ced452e0a67fc46802b93b11923287e1c8dfb7d512a82717fa"
+  },
+  {
+    "check_id": "tmp.di-sast-rules.typescript.react.portability.i18next.jsx-not-internationalized",
+    "path": "app/assistant/Discussion.tsx",
+    "line": 102,
+    "column": 7,
+    "severity": "information",
+    "context": "<p>Choisis une phrase de 12 caractères minimum. La copie chiffrée contient les questions de cette conversation.</p>\n",
+    "justification": "Libellé JSX statique en français. Le signal concerne la localisation et ne désigne aucune insertion HTML non échappée.",
+    "extra": {
+      "message": "JSX element not internationalized: 'Choisis une phrase de 12 caractères minimum. La copie chiffrée contient les questions de cette conversation.'.  You should support different languages in your website or app with internationalization. Instead, use packages such as `i18next` in order to internationalize your elements."
+    },
+    "digest": "178ca4bc923c7d38455716aa46dfc0c488f143dbff207e02f6578ead5227b60b"
+  },
+  {
+    "check_id": "tmp.di-sast-rules.typescript.react.portability.i18next.jsx-not-internationalized",
+    "path": "app/assistant/Discussion.tsx",
+    "line": 103,
+    "column": 7,
+    "severity": "information",
+    "context": "<label>Phrase de la conversation<input type=\"password\" autoComplete=\"off\" className={fieldClassName} value={phrase} maxLength={256} onChange={e => setPhrase(e.t",
+    "justification": "Libellé JSX statique en français. Le signal concerne la localisation et ne désigne aucune insertion HTML non échappée.",
+    "extra": {
+      "message": "JSX element not internationalized: 'Phrase de la conversation'.  You should support different languages in your website or app with internationalization. Instead, use packages such as `i18next` in order to internationalize your elements."
+    },
+    "digest": "cd1b7bd9cad5ad3777b7343126b262860e42b0aba126f894020319bfe9d448a6"
+  },
+  {
+    "check_id": "tmp.di-sast-rules.typescript.react.portability.i18next.jsx-not-internationalized",
+    "path": "app/assistant/Discussion.tsx",
+    "line": 105,
+    "column": 7,
+    "severity": "information",
+    "context": "<label className=\"block\">Restaurer une conversation chiffrée<input type=\"file\" accept=\".json\" disabled={phrase.length < 12} onChange={e => {\n        const f = e",
+    "justification": "Libellé JSX statique en français. Le signal concerne la localisation et ne désigne aucune insertion HTML non échappée.",
+    "extra": {
+      "message": "JSX element not internationalized: 'Restaurer une conversation chiffrée'.  You should support different languages in your website or app with internationalization. Instead, use packages such as `i18next` in order to internationalize your elements."
+    },
+    "digest": "e3f24324f44c6a520e1c7171522fbfc5d977de2436735bf804d19d3ed9c9a69f"
   }
 ]

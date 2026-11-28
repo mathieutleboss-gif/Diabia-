@@ -120,12 +120,23 @@ def run():
                 with page.expect_download() as summary:
                     page.get_by_role("button", name="Exporter la synthèse fictive").click()
                 assert "60 mesures fictives" in summary.value.path().read_text()
+                page.get_by_text("Sauvegarder ou retrouver une conversation").click()
+                secret_chat = "phrase fictive de recette"
+                page.get_by_label("Phrase de la conversation").fill(secret_chat)
+                with page.expect_download() as archive_chat:
+                    page.get_by_role("button", name="Télécharger la conversation chiffrée").click()
+                assert "Quelle moyenne" not in archive_chat.value.path().read_text()
+                expect(page.get_by_text("Copie chiffrée prête.")).to_be_visible()
                 page.get_by_role("button", name="Nouvelle conversation").click()
                 expect(page.get_by_role("log")).to_be_empty()
                 page.get_by_label("Conversations", exact=True).select_option("1")
                 expect(page.get_by_role("log")).to_contain_text("124,5")
                 page.get_by_role("button", name="Supprimer cette conversation").click()
                 expect(page.get_by_role("log")).to_be_empty()
+                page.get_by_label("Phrase de la conversation").fill(secret_chat)
+                page.get_by_label("Restaurer une conversation chiffrée").set_input_files(archive_chat.value.path())
+                expect(page.get_by_text("Conversation restaurée.")).to_be_visible()
+                expect(page.get_by_role("log")).to_contain_text("60 mesures fictives")
                 page.get_by_role("button", name="Lire l’exemple local").click()
                 expect(page.get_by_text("Exemple local ·", exact=False)).to_contain_text("100")
                 page.goto(origin + "/account/reset-password/#token_hash=preuve-fictive&type=recovery")

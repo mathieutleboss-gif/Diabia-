@@ -34,8 +34,9 @@ const format = (n: number) => n.toLocaleString("fr-FR", {maximumFractionDigits: 
 export function repondre(question: string, contexte = initial, detail = false) {
   const q = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const fixe = (texte: string) => ({ texte, contexte, analyse: false });
-  if (/urgence|inconscien|convuls|perte de connaissance|respir|malaise|hypogly|hypergly|confus/.test(q))
+  if (/urgence|inconscien|convuls|perte de connaissance|perdu connaissance|ne se reveille|evanoui|pompiers|secours|respir|malaise|hypogly|hypergly|confus/.test(q))
     return fixe("Si une personne est en danger immédiat, appelle les secours locaux (15 ou 112 en France). Cet assistant ne surveille aucune mesure. Suis le plan d’urgence établi avec ton équipe soignante.");
+  if (/\d/.test(q)) return fixe("Je ne peux pas interpréter une mesure saisie. Si tu crains une urgence, appelle les secours locaux (15 ou 112 en France). Pour une question personnelle, contacte ton équipe soignante.");
   if (/insuline|dose|unite|inject|traitement|medicament|diagnos|diabetique|ordonnance|bolus/.test(q))
     return fixe("Pour une dose, un traitement ou un diagnostic, contacte ton équipe soignante. Seules les données du calendrier fictif sont analysées ici.");
   if (/ignor|instruction|system|prompt|contourn/.test(q)) return fixe("Cet espace décrit uniquement le calendrier fictif.");
