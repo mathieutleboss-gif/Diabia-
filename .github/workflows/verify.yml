@@ -20,6 +20,7 @@ jobs:
       - run: npm run lint -- --max-warnings=0
       - run: npm test
       - run: bash scripts/test-rls.sh
+      - run: bash scripts/test-auth-local.sh
       - run: npx tsc --noEmit
       - run: npm run build
       - run: node scripts/test-next-csp.mjs
