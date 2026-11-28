@@ -219,3 +219,13 @@ export function verifierStockage(): "ok" | "bloque" | "corrompu" {
 }
 
 export function espaceCompteActif(id: string): boolean { return espace === `compte:${encodeURIComponent(id)}`; }
+
+
+export function lireSourceCoffre(id: string) {
+  if (!espaceCompteActif(id)) throw new Error("L’espace actif a changé.");
+  lireSauvegardeBrute();
+  const source = stockage();
+  return JSON.stringify(Object.fromEntries(
+    [...Object.values(STORAGE_KEYS), "diabia_sync_meta"].map(key => [key, source.getItem(key)]),
+  ));
+}

@@ -9,6 +9,7 @@ import { lireSauvegardeBrute, exporterDonneesLocales, lireValeurLocale, restaure
 import { STORAGE_KEYS } from "../../lib/storageKeys";
 import { normaliserProfil } from "../../lib/validation";
 import ConfirmDialog from "../components/ConfirmDialog";
+import CoffreRecette from "../components/CoffreRecette";
 import { FormField, GlassPanel, PageHero, PageShell, fieldClassName, primaryButtonClassName } from "../components/PageShell";
 
 const EMPTY_PROFILE = "{}";
@@ -65,6 +66,7 @@ function ProfileForm({ initialProfile }: { initialProfile: ProfilDiabia }) {
         <div className="flex flex-col gap-4 rounded-3xl border border-white bg-white/90 p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between"><div aria-live="polite"><p className={`text-sm font-medium ${erreur ? "text-rose-700" : succes ? "text-emerald-700" : "text-slate-700"}`}>{erreur || succes || (modifie ? "Des préférences ont été modifiées." : "Tes préférences sont à jour.")}</p><p className="mt-1 text-xs text-slate-400">Sauvegarde locale dans ce navigateur.</p></div><button type="submit" disabled={!modifie} className={`${primaryButtonClassName} w-full sm:w-auto`}>{modifie?"Enregistrer mes préférences":"Préférences enregistrées"} <span aria-hidden="true" className="ml-2">→</span></button></div>
       </form>
       <DataControls />
+      <CoffreRecette />
     </div>
   </div>;
 }

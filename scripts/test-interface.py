@@ -1,5 +1,6 @@
 """Recette locale de out/. Prérequis : playwright Python et Chromium sur le PATH."""
 import json
+import os
 import re
 import shutil
 from subprocess import Popen, PIPE
@@ -96,6 +97,20 @@ def run():
                 expect(page.get_by_role("dialog")).to_be_visible()
                 page.get_by_role("button", name="Restaurer la sauvegarde", exact=True).click()
                 expect(page.get_by_text("Sauvegarde restaurée dans ce navigateur.")).to_be_visible()
+                if os.getenv("NEXT_PUBLIC_DIABIA_COFFRE_RECETTE") == "1":
+                    secret = "phrase du coffre fictif"
+                    page.get_by_label("Phrase du coffre").fill(secret)
+                    with page.expect_download() as vault_backup:
+                        page.get_by_role("button", name="Télécharger la copie chiffrée").click()
+                    page.get_by_label("Copie de récupération").set_input_files(vault_backup.value.path())
+                    page.get_by_label("Phrase du coffre").fill(secret)
+                    page.get_by_role("button", name="Préparer la copie IndexedDB").click()
+                    expect(page.get_by_text("Copie chiffrée préparée.", exact=False)).to_be_visible()
+                    page.get_by_label("Phrase du coffre").fill(secret)
+                    page.get_by_role("button", name="Déverrouiller le coffre", exact=True).click()
+                    expect(page.get_by_text("Copie IndexedDB déchiffrée et authentifiée.")).to_be_visible()
+                    page.get_by_role("button", name="Verrouiller le coffre", exact=True).click()
+                    expect(page.get_by_role("button", name="Verrouiller le coffre", exact=True)).to_be_disabled()
                 page.goto(origin + "/assistant/")
                 page.get_by_role("button", name="Lire l’exemple local").click()
                 expect(page.get_by_text("Exemple local ·", exact=False)).to_contain_text("100")
