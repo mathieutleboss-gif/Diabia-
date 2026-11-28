@@ -19,6 +19,7 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm run lint -- --max-warnings=0
       - run: npm test
+      - run: sudo apt-get update -qq && sudo apt-get install -y age
       - run: bash scripts/test-rls.sh
       - run: bash scripts/test-auth-local.sh
       - run: npx tsc --noEmit

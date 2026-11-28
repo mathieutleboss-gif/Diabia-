@@ -3,8 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 db=$(docker run --rm -d --network none -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine)
+test_dir=$(mktemp -d)
 restore_db=''
 cleanup() {
+  rm -rf -- "$test_dir"
   docker stop "$db" >/dev/null
   if [[ -n "$restore_db" ]]; then docker stop "$restore_db" >/dev/null; fi
 }
@@ -25,8 +27,27 @@ restore_db=$(docker run --rm -d --network none -e POSTGRES_HOST_AUTH_METHOD=trus
 wait_ready "$restore_db"
 docker exec "$restore_db" psql -X -v ON_ERROR_STOP=1 -U postgres -c 'create role anon; create role authenticated;' >/dev/null
 docker exec "$restore_db" createdb -U postgres diabia_restore
-docker exec "$db" pg_dump -Fc -U postgres postgres |
+# Exercer le même producteur que le minuteur, avec un pg_dump exécuté dans le cluster fictif.
+export FIXTURE_DB="$db" PGSERVICE=fixture BACKUP_DIR="$test_dir/archives"
+mkdir -m 700 "$BACKUP_DIR" "$test_dir/bin"
+cat > "$test_dir/bin/pg_dump" <<'DUMP'
+#!/bin/sh
+exec docker exec "$FIXTURE_DB" pg_dump -U postgres "$@" postgres
+DUMP
+chmod 700 "$test_dir/bin/pg_dump"
+export PATH="$test_dir/bin:$PATH"
+age-keygen -o "$test_dir/key" 2>/dev/null
+AGE_RECIPIENT=$(age-keygen -y "$test_dir/key")
+export AGE_RECIPIENT
+archive=$(bash scripts/backup-postgres.sh)
+test "$(stat -c %a "$BACKUP_DIR/$archive")" = 600
+age --decrypt -i "$test_dir/key" "$BACKUP_DIR/$archive" |
   docker exec -i "$restore_db" pg_restore --exit-on-error -U postgres -d diabia_restore
+# Un export interrompu et une seconde exécution concurrente ne publient aucune archive.
+if FIXTURE_DB=fixture-absente bash scripts/backup-postgres.sh; then exit 1; fi
+if flock "$BACKUP_DIR/.backup.lock" bash scripts/backup-postgres.sh; then exit 1; fi
+test "$(find "$BACKUP_DIR" -name '*.dump.age' | wc -l)" -eq 1
+test -z "$(find "$BACKUP_DIR" -name '.incomplete.*' -print -quit)"
 restored=$(docker exec "$restore_db" psql -XAt -v ON_ERROR_STOP=1 -U postgres -d diabia_restore   -c "select count(*) from public.diabia_snapshots where payload = '{\"fictif\":true}'")
 test "$restored" = 1
 docker exec -i "$restore_db" psql -X -v ON_ERROR_STOP=1 -U postgres -d diabia_restore >/dev/null <<'SQL'

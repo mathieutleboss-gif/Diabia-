@@ -1,0 +1,15 @@
+[Unit]
+Description=Sauvegarde logique chiffrée DiabIA
+RequiresMountsFor=/var/backups/diabia
+
+[Service]
+Type=oneshot
+User=diabia-backup
+UMask=0077
+EnvironmentFile=/etc/diabia/backup.env
+ExecStart=/bin/bash /opt/diabia/scripts/backup-postgres.sh
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/backups/diabia
