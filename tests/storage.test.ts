@@ -74,3 +74,15 @@ test("les espaces de deux comptes restent indépendants après sauvegarde, resta
   activerEspaceCompte('compte-A');assert.equal(exporterDonneesLocales().mesures[0].glycemie,120);assert.equal(exporterDonneesLocales().profil.prenom,'A');
   activerEspaceCompte('compte-B');assert.equal(exporterDonneesLocales().mesures[0].glycemie,140);assert.equal(data.size,10);
 });
+
+test("effacer un espace retire son historique alimentaire et préserve celui du second compte",()=>{
+ navigateur();
+ for(const account of ['A','B']){
+  activerEspaceCompte(account);
+  assert.ok(sauvegarderLocal(STORAGE_KEYS.nutrition,{recents:[account]}));
+ }
+ assert.ok(supprimerDonneesLocales());
+ assert.equal(lireValeurLocale(STORAGE_KEYS.nutrition,'absent'),'absent');
+ activerEspaceCompte('A');
+ assert.deepEqual(JSON.parse(lireValeurLocale(STORAGE_KEYS.nutrition,'null')),{recents:['A']});
+});

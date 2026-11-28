@@ -120,7 +120,7 @@ export function exporterDonneesLocales() {
 
 export function supprimerDonneesLocales(): boolean {
   if (typeof window === "undefined") return false;
-  const cles = [STORAGE_KEYS.injections, STORAGE_KEYS.mesures, STORAGE_KEYS.journal, STORAGE_KEYS.profil, STORAGE_KEYS.version, "diabia_sync_meta"];
+  const cles = [STORAGE_KEYS.injections, STORAGE_KEYS.mesures, STORAGE_KEYS.journal, STORAGE_KEYS.profil, STORAGE_KEYS.version, STORAGE_KEYS.nutrition, "diabia_sync_meta"];
   try {
     const avant = cles.map(cle => [cle, stockage().getItem(cle)] as const);
     try { for (const cle of cles) stockage().removeItem(cle); }
