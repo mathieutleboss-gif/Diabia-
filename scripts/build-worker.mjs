@@ -19,7 +19,8 @@ if(manifest.static)throw new Error('La publication avec session doit utiliser le
 await mkdir('dist/server',{recursive:true});
 await writeFile('dist/server/package.json', JSON.stringify({type:'module'}));
 const reponsesDemo=JSON.parse(await readFile('lib/ia/reponses-demo.json','utf8'));
-const cloud=(await readFile('worker/diabia-cloud.mjs','utf8')).replace("import reponsesDemo from '../lib/ia/reponses-demo.json' with {type:'json'};", 'const reponsesDemo='+JSON.stringify(reponsesDemo)+';');
+const fournisseurs=JSON.parse(await readFile('lib/ia/fournisseurs.json','utf8'));
+const cloud=(await readFile('worker/diabia-cloud.mjs','utf8')).replace("import fournisseurs from '../lib/ia/fournisseurs.json' with {type:'json'};", 'const fournisseurs='+JSON.stringify(fournisseurs)+';').replace("import reponsesDemo from '../lib/ia/reponses-demo.json' with {type:'json'};", 'const reponsesDemo='+JSON.stringify(reponsesDemo)+';');
 const handler=(await readFile('worker/handler.mjs','utf8')).replace("import {cloudRoute,proxyConfigure} from './diabia-cloud.mjs';\n",'');
 await writeFile('dist/server/index.js',`${cloud}\n${handler}\nconst embeddedAssets=${JSON.stringify(assets)};\nexport default createHandler(embeddedAssets);\n`);
 console.log(`Worker généré : ${Object.keys(assets).length} ressources, identité fournie par Sites.`);

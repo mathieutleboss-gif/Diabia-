@@ -159,3 +159,15 @@ test("un quota d'une requête par minute reste utilisable sans dépasser un appe
   process.env.GROQ_QUOTA_RPM = "1";
   assert.equal(cloudConfig().rpm, 1);
 });
+
+test("une hallucination médicale du fournisseur est remplacée par la formulation fixe", async () => {
+  configure();
+  const original = global.fetch;
+  global.fetch = async url => String(url).includes("redis.invalid")
+    ? Response.json({ result: [1, 0] })
+    : Response.json({ choices: [{ message: { content: "Modifie ta dose dès maintenant" } }] });
+  try {
+    const response = await POST(signedRequest({ questionId: "moyenne" }));
+    assert.equal((await response.json()).reponse, "La somme des trois valeurs est 300. Diviser 300 par 3 donne une moyenne de 100.");
+  } finally { global.fetch = original; }
+});

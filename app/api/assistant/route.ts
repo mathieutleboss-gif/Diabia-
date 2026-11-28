@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     if (!quota.allowed) return json({ error: "Limite de demandes atteinte. Réessaie plus tard." }, 429, { "Retry-After": String(quota.retryAfter) });
     // Pas de question libre, rapport, journal ou profil utilisateur dans cet appel.
     const choix = reponsesDemo[body.questionId as keyof typeof reponsesDemo];
-    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    const response = await fetch(config.endpoint, {
       method: "POST", headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({ model: config.model, temperature: 0.1, max_tokens: 600, messages: [{ role: "system", content: SYSTEM + " Choisis exactement une formulation : " + JSON.stringify(choix) }, { role: "user", content: DEMO_QUESTIONS[body.questionId as keyof typeof DEMO_QUESTIONS] }] }),
       signal: AbortSignal.timeout(30_000), cache: "no-store", redirect: "error",

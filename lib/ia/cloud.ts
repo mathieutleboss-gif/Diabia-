@@ -1,3 +1,4 @@
+import fournisseurs from "./fournisseurs.json";
 import { createHmac, timingSafeEqual, randomUUID } from "node:crypto";
 
 export const DEMO_QUESTIONS = {
@@ -14,6 +15,7 @@ function positive(name: string): number {
   return value;
 }
 export function cloudConfig() {
+  if ((process.env.ASSISTANT_PROVIDER || "groq") !== "groq") throw new Error("Fournisseur non validé");
   const apiKey = process.env.GROQ_API_KEY;
   const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
   const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -23,7 +25,7 @@ export function cloudConfig() {
   const rpm = Math.min(Math.max(1, Math.floor(positive("GROQ_QUOTA_RPM") * .8)), Math.floor(positive("GROQ_QUOTA_TPM") * .8 / RESERVED_TOKENS));
   const rpd = Math.min(Math.max(1, Math.floor(positive("GROQ_QUOTA_RPD") * .8)), Math.floor(positive("GROQ_QUOTA_TPD") * .8 / RESERVED_TOKENS));
   if (rpm < 1 || rpd < 1) throw new Error("Quota insuffisant");
-  return { apiKey, redisUrl, redisToken, authSecret, rpm, rpd, model: process.env.GROQ_MODEL || "llama-3.3-70b-versatile" };
+  return { apiKey, redisUrl, redisToken, authSecret, rpm, rpd, endpoint: fournisseurs.groq.endpoint, model: process.env.GROQ_MODEL || fournisseurs.groq.model };
 }
 
 // L'identité doit venir d'une passerelle authentifiée, jamais du navigateur.

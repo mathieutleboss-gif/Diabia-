@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { GlassPanel, PageHero, PageShell, fieldClassName, primaryButtonClassName } from "../components/PageShell";
+import DiscussionLocale from "./Discussion";
 import exemples from "../../lib/ia/reponses-demo.json";
 import { ROUTES } from "../../lib/routes";
 
@@ -26,7 +27,8 @@ export default function Assistant() {
     finally { setChargement(false); }
   }
   return <PageShell width="max-w-3xl">
-    <PageHero eyebrow="Groq · Démonstration" title="Assistant Diabia" description="Teste une IA distante sur des exemples de statistiques entièrement fictifs." />
+    <PageHero eyebrow="Démonstration pédagogique" title="Assistant Diabia" description="Explore les tendances d’un calendrier fictif et pose tes questions en français." />
+    <DiscussionLocale />
     <GlassPanel>
       <p role="status" className="mb-5 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">{verification ? "Vérification de la configuration…" : disponible ? "Démonstration configurée. Une connexion par compte est nécessaire." : "Groq indisponible. Les trois exemples restent accessibles sur cet appareil."}</p>
       <p className="mb-5 text-sm leading-6 text-slate-600">Groq reçoit uniquement la question fictive sélectionnée. L’analyse de données de santé réelles attend la validation du cadre juridique et de l’hébergement.</p>
