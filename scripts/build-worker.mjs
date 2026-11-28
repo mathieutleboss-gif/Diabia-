@@ -17,6 +17,7 @@ if(!assets['/index.html']||!assets['/account/index.html'])throw new Error('Expor
 const manifest=JSON.parse(await readFile('.openai/hosting.json','utf8'));
 if(manifest.static)throw new Error('La publication avec session doit utiliser le Worker, sans static.directory');
 await mkdir('dist/server',{recursive:true});
+await writeFile('dist/server/package.json', JSON.stringify({type:'module'}));
 const reponsesDemo=JSON.parse(await readFile('lib/ia/reponses-demo.json','utf8'));
 const cloud=(await readFile('worker/diabia-cloud.mjs','utf8')).replace("import reponsesDemo from '../lib/ia/reponses-demo.json' with {type:'json'};", 'const reponsesDemo='+JSON.stringify(reponsesDemo)+';');
 const handler=(await readFile('worker/handler.mjs','utf8')).replace("import {cloudRoute} from './diabia-cloud.mjs';\n",'');

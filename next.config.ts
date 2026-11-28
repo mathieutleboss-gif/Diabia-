@@ -4,14 +4,13 @@ const estHorsProduction = process.env.NODE_ENV !== "production";
 
 const siteExport = process.env.DIABIA_SITE_EXPORT === "1";
 
-const nextConfig: NextConfig = {
-  ...(siteExport ? { output: "export" as const, trailingSlash: true, images: { unoptimized: true } } : {}),
+const nextConfig: NextConfig = siteExport ? {
+  output: "export", trailingSlash: true, images: {unoptimized: true},
+} : {
   async redirects() {
-    if (siteExport) return [];
     return [{ source: "/glycemie", destination: "/add-measure", permanent: true }];
   },
   async headers() {
-    if (siteExport) return [];
     return [
       {
         source: "/(.*)",
