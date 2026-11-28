@@ -171,3 +171,39 @@ test("une hallucination médicale du fournisseur est remplacée par la formulati
     assert.equal((await response.json()).reponse, "La somme des trois valeurs est 300. Diviser 300 par 3 donne une moyenne de 100.");
   } finally { global.fetch = original; }
 });
+
+test("une panne HTTP ou réseau du fournisseur ne déclenche aucune relance", async () => {
+  configure();
+  const original = global.fetch;
+  try {
+    for (const panne of ["HTTP", "réseau"] as const) {
+      let appels = 0;
+      global.fetch = async url => {
+        if (String(url).includes("redis.invalid")) return Response.json({ result: [1, 0] });
+        appels++;
+        if (panne === "réseau") throw new TypeError("Réseau fictif indisponible");
+        return Response.json({}, { status: 503 });
+      };
+      const response = await POST(signedRequest({ questionId: "moyenne" }));
+      assert.equal(response.status, panne === "HTTP" ? 502 : 503);
+      assert.equal(appels, 1);
+    }
+  } finally { global.fetch = original; }
+});
+
+test("changer pour un fournisseur non validé bloque les appels sortants", async () => {
+  configure();
+  const ancien = process.env.ASSISTANT_PROVIDER;
+  const original = global.fetch;
+  let appels = 0;
+  global.fetch = async () => { appels++; throw new Error("Appel inattendu"); };
+  process.env.ASSISTANT_PROVIDER = "anthropic";
+  try {
+    assert.equal((await POST(signedRequest({ questionId: "limites" }))).status, 503);
+    assert.equal(appels, 0);
+  } finally {
+    global.fetch = original;
+    if (ancien === undefined) delete process.env.ASSISTANT_PROVIDER;
+    else process.env.ASSISTANT_PROVIDER = ancien;
+  }
+});
