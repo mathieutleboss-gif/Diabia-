@@ -22,7 +22,8 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y age
       - run: bash scripts/test-rls.sh
       - run: bash scripts/test-auth-local.sh
-      - run: npx tsc --noEmit
+      # Réutiliser le graphe incrémental TypeScript dans le build Next du même job.
+      - run: npx tsc --noEmit --tsBuildInfoFile .next/cache/.tsbuildinfo
       - run: npm run build
       - run: node scripts/test-next-csp.mjs
       - run: npm run build:site
