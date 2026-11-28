@@ -2,7 +2,7 @@ name: Verify Diabia
 on:
   pull_request:
   push:
-    branches: [main, recette/pre-production]
+    branches: [main, recette/pre-production, audit/contre-audit-securite]
 permissions:
   contents: read
 jobs:
