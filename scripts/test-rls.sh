@@ -59,6 +59,7 @@ restored=$(docker exec "$restore_db" psql -XAt -v ON_ERROR_STOP=1 -U postgres -d
 test "$restored" = 1
 docker exec -i "$restore_db" psql -X -v ON_ERROR_STOP=1 -U postgres -d diabia_restore >/dev/null <<'SQL'
 set role authenticated;
+set request.headers='{"x-diabia-data-key":"fixture-only"}';
 set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000001","session_id":"00000000-0000-4000-8000-000000000001"}';
 do $$ begin
  assert not exists(select from public.diabia_snapshots), 'Lecture après restauration d’une session révoquée';

@@ -1,4 +1,5 @@
 // Banc HTTP local sans secrets. Le parent pilote une copie du Worker exporté.
+import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
@@ -7,11 +8,12 @@ import { performance } from 'node:perf_hooks';
 
 if (process.argv[2] === 'serve') {
   const { default: app } = await import('../dist/server/index.js');
+  const secret = randomUUID();
   const server = http.createServer(async (req, res) => {
     try {
-      const response = await app.fetch(new Request('http://localhost' + req.url, {
-        headers: {'oai-authenticated-user-id':'synthetic', 'oai-authenticated-user-email':'synthetic@example.test'}
-      }), {});
+      const response = await app.fetch(new Request('https://localhost' + req.url, {
+        headers: {'X-Diabia-Proxy-Secret':secret,'oai-authenticated-user-id':'synthetic', 'oai-authenticated-user-email':'synthetic@example.test'}
+      }), {DIABIA_PROXY_SECRET:secret});
       res.writeHead(response.status, Object.fromEntries(response.headers));
       res.end(Buffer.from(await response.arrayBuffer()));
     } catch { res.writeHead(500).end(); }
