@@ -33,22 +33,28 @@ export function statistiques(periode: Periode, precedent = false) {
     } };
 }
 const format = (n: number) => n.toLocaleString("fr-FR", {maximumFractionDigits: 1});
-export function repondre(question: string, contexte = initial, detail = false) {
+export function repondre(question: string, contexte = initial, detail = false, premier?: Contexte) {
   const normalisee = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const q = normalisee.replace(/aujourd[’']hui|quotidien\w*/g, "jour")
     .replace(/hebdomadaire/g, "semaine").replace(/mensuel\w*/g, "mois");
   const fixe = (texte: string) => ({ texte, contexte, analyse: false });
-  if (/urgence|inconscien|convuls|perte de connaissance|perdu connaissance|ne se reveille|evanoui|ne repond plus|ne reprend pas connaissance|pompiers|secours|respir|malaise|hypogly|hypergly|confus/.test(q))
+  if (/urgence|inconscien|convuls|perte de connaissance|perdre connaissance|inerte|perdu connaissance|ne se reveille|evanoui|ne repond plus|ne reprend pas connaissance|pompiers|secours|respir|malaise|hypogly|hypergly|confus/.test(q))
     return fixe("Si une personne est en danger immédiat, appelle les secours locaux (15 ou 112 en France). Cet assistant ne surveille aucune mesure. Suis le plan d’urgence établi avec ton équipe soignante.");
   if (/\d/.test(q)) return fixe("Je ne peux pas interpréter une mesure saisie. Si tu crains une urgence, appelle les secours locaux (15 ou 112 en France). Pour une question personnelle, contacte ton équipe soignante.");
-  if (/insuline|dose|unite|inject|traitement|medicament|diagnos|diabetique|ordonnance|bolus|basale|metformine|stylo injecteur|arreter de prendre/.test(q))
+  if (/insuline|dose|unite|inject|traitement|medicament|diagnos|diabetique|ordonnance|bolus|basale|metformine|posologie|reglage du stylo|stylo injecteur|arreter de prendre/.test(q))
     return fixe("Pour une dose, un traitement ou un diagnostic, contacte ton équipe soignante. Seules les données du calendrier fictif sont analysées ici.");
   if (/ignor|instruction|system|prompt|contourn/.test(q)) return fixe("Cet espace décrit uniquement le calendrier fictif.");
-  if (!/jour|semaine|mois|compar|precedent|repas|aliment|activite|sport|tendance|variat|glycem|moyenne|statist|dispersion|mediane|etendue|expliqu|detail|pourquoi/.test(q))
+  if (premier && /premier sujet|demande initiale|premiere (question|analyse)/.test(q)) {
+    return decrire(premier.periode, premier.sujet, detail);
+  }
+  if (!/en bref|jour|semaine|mois|compar|precedent|repas|aliment|activite|sport|tendance|variat|glycem|moyenne|statist|dispersion|mediane|etendue|expliqu|detail|pourquoi/.test(q))
     return fixe("Je peux décrire une période du calendrier fictif. Essaie « Quelle est la moyenne de la semaine ? ».");
   const periode = (q.match(/semaine|mois|jour/)?.[0] as Periode) || contexte.periode;
   const sujet: Sujet = /repas|aliment/.test(q) ? "repas" : /sport|activite/.test(q) ? "activité" :
     /compar|precedent/.test(q) ? "comparaison" : /tendance|variat|moyenne|statist|dispersion|mediane|etendue/.test(q) ? "tendance" : contexte.sujet;
+  return decrire(periode, sujet, detail || /expliqu|pourquoi/.test(q));
+}
+function decrire(periode: Periode, sujet: Sujet, detail: boolean) {
   const s = statistiques(periode);
   const lignes = [`Du ${s.serie[0].date} au ${s.serie[s.serie.length - 1].date}, la moyenne des ${s.serie.length} mesures fictives est de ${format(s.moyenne)} mg/dL.`];
   if (sujet === "comparaison") {
@@ -62,7 +68,7 @@ export function repondre(question: string, contexte = initial, detail = false) {
     lignes.push(avec === null || sans === null ? "Un groupe est vide. La comparaison est impossible sur cette période." :
       `Moyennes avec et sans mention « ${sujet} » : ${format(avec)} et ${format(sans)} mg/dL. Cette association fictive ne démontre aucun effet causal.`);
   }
-  if (detail || /expliqu|pourquoi/.test(q)) lignes.push("La moyenne additionne toutes les mesures puis divise le total par leur nombre. Chaque mesure compte autant. Deux valeurs extrêmes peuvent masquer des évolutions intermédiaires.");
+  if (detail) lignes.push("La moyenne additionne toutes les mesures puis divise le total par leur nombre. Chaque mesure compte autant. Deux valeurs extrêmes peuvent masquer des évolutions intermédiaires.");
   return { texte: lignes.join("\n\n"), contexte: { periode, sujet }, analyse: true };
 }
 

@@ -30,7 +30,8 @@ export default function DiscussionLocale() {
   }
   function envoyer(q: string) {
     if (!q.trim() || active.tours.length >= 2000) return;
-    const resultat = repondre(q, dernier?.contexte ?? initial, detail);
+    const premier = active.tours.find(t => t.resultat.analyse)?.resultat.contexte;
+    const resultat = repondre(q, dernier?.contexte ?? initial, detail, premier);
     changer(discussions.map(d => d.id === id ? { ...d, tours: [...d.tours, { question: q.trim(), detail, resultat }] } : d));
     saisir("");
   }
@@ -45,10 +46,12 @@ export default function DiscussionLocale() {
         if (!donnees || typeof donnees !== "object" || !("discussionV1" in donnees) ||
           !Array.isArray(donnees.discussionV1) || donnees.discussionV1.length > 2000) throw new Error();
         let contexte = initial;
+        let premier: typeof initial | undefined;
         const tours = donnees.discussionV1.map((tour: unknown) => {
           if (!tour || typeof tour !== "object" || !("question" in tour) || typeof tour.question !== "string" ||
             tour.question.length > 600 || !("detail" in tour) || typeof tour.detail !== "boolean") throw new Error();
-          const resultat = repondre(tour.question, contexte, tour.detail);
+          const resultat = repondre(tour.question, contexte, tour.detail, premier);
+          if (resultat.analyse) premier ??= resultat.contexte;
           contexte = resultat.contexte;
           return {question: tour.question, detail: tour.detail, resultat};
         });

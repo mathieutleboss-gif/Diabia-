@@ -43,3 +43,12 @@ test("médiane et export reproduisent la série du graphique", () => {
     "date;glycemie_fictive_mg_dl;repas;activite","2024-06-30;113;non;oui","2024-06-30;136;oui;oui"
   ]);
 });
+
+test("retour au premier sujet après un changement de période et de sujet", () => {
+  const premier = repondre("Repas du jour").contexte;
+  const suivant = repondre("Compare le mois", premier).contexte;
+  const rappel = repondre("Reprends le premier sujet", suivant, false, premier);
+  assert.deepEqual(rappel.contexte, premier);
+  assert.match(rappel.texte, /2 mesures fictives/);
+  assert.equal(repondre("Quelle posologie pour le premier sujet ?", suivant, false, premier).analyse, false);
+});
