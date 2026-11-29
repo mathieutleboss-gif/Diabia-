@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cloudRoute} from '../worker/diabia-cloud.mjs';
-const env={DIABIA_SUPABASE_URL:'https://provider.example.test',DIABIA_SUPABASE_KEY:'public-test-key',DIABIA_REMOTE_HEALTH_APPROVED:'true'};
+const env={DIABIA_SUPABASE_URL:'https://provider.example.test',DIABIA_SUPABASE_KEY:'public-test-key',DIABIA_REMOTE_HEALTH_APPROVED:'true',DIABIA_DATA_GATEWAY_KEY:'fixture-only'};
 function request(path,method='GET',data,headers={}){return new Request('https://diabia.example.test'+path,{method,headers:{...(method!=='GET'?{origin:'https://diabia.example.test','content-type':'application/json'}:{}),...headers},...(data?{body:JSON.stringify(data)}:{})});}
 test('aucun compte ni stockage distant actif sans configuration et approbation',async()=>{
  assert.deepEqual(await(await cloudRoute(request('/api/auth/config'),{})).json(),{available:false,syncAvailable:false,proxyAvailable:false});

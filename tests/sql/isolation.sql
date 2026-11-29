@@ -1,5 +1,14 @@
+insert into diabia_private.gateway_key values (true,sha256(convert_to('fixture-only','UTF8')));
 set role authenticated;
 set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000001","session_id":"00000000-0000-4000-8000-000000000001"}';
+do $$begin
+ begin
+  perform diabia_sync_write(0,'{"fictif":true}');
+  raise exception 'RPC sans passerelle';
+ exception when insufficient_privilege then null;
+ end;
+end$$;
+set request.headers='{"x-diabia-data-key":"fixture-only"}';
 select diabia_sync_write(0,'{"fictif":true}');
 select diabia_sync_test_write(0);
 do $$ begin
@@ -8,6 +17,13 @@ do $$ begin
  assert diabia_sync_write(0,'{}')->>'conflict'='true', 'Conflit ignoré';
 end $$;
 
+set request.headers='{}';
+do $$begin
+ assert not exists(select from diabia_snapshots), 'lecture directe avec JWT actif';
+ update diabia_snapshots set payload='{}';
+ assert not found, 'écriture directe avec JWT actif';
+end$$;
+set request.headers='{"x-diabia-data-key":"fixture-only"}';
 set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000002","session_id":"00000000-0000-4000-8000-000000000002"}';
 do $$ begin
  assert not exists(select from diabia_snapshots), 'Sauvegarde visible entre comptes';
