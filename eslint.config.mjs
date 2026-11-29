@@ -10,6 +10,8 @@ const eslintConfig = defineConfig([
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
+    "dist/**",
+    ".sites-build/**",
     "build/**",
     "dist/server/index.js", // Worker généré depuis les sources vérifiées.
     ".test-dist/**",
