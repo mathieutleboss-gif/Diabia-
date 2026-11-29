@@ -1,0 +1,34 @@
+{
+  "name": "DiabIA branches-importantes",
+  "target": "branch",
+  "enforcement": "active",
+  "bypass_actors": [],
+  "conditions": {
+    "ref_name": {
+      "include": [
+        "refs/heads/audit-v1",
+        "refs/heads/audit/architecture-sante",
+        "refs/heads/audit/contre-audit-securite",
+        "refs/heads/audit/stockage-chiffre",
+        "refs/heads/codex/mistral-demo-quotas",
+        "refs/heads/consolidation/diabia",
+        "refs/heads/dashboard-refonte",
+        "refs/heads/develop",
+        "refs/heads/finalisation/fiabilite",
+        "refs/heads/fonctionnalites/intelligence-artificielle",
+        "refs/heads/pages-refonte",
+        "refs/heads/recette/pre-production",
+        "refs/heads/refonte-analyse"
+      ],
+      "exclude": []
+    }
+  },
+  "rules": [
+    {
+      "type": "deletion"
+    },
+    {
+      "type": "non_fast_forward"
+    }
+  ]
+}

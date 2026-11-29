@@ -21,3 +21,5 @@ main était à 6d88828 au relevé. Les six conflits de audit/architecture-sante 
 
 ### Prochaines étapes
 Évaluer les deux commits historiques avec revue des protections, obtenir le contrôle verify vert, activer les règles serveur et vérifier leur application avant fusion. Consigner les preuves de déploiement et de recette sur données fictives lorsqu’elles existent.
+
+La branche parallèle consolidation/diabia (5a5f08b) est intégrée. La passerelle de données et ses politiques RLS sont conservées. Les deux fichiers .github/rulesets/*.json décrivent les règles à activer. Le test isolé de démarrage accepte une branche à jour et refuse un clone en retard.
