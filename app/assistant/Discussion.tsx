@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { GlassPanel, fieldClassName, primaryButtonClassName } from "../components/PageShell";
-import { initial, repondre, statistiques } from "../../lib/ia/conversation";
+import { exporterMesures, initial, repondre, statistiques } from "../../lib/ia/conversation";
 
 import { chiffrerSauvegarde, dechiffrerSauvegarde, sauvegardeEstChiffree, LIMITE_EXPORT } from "../../lib/sauvegardeChiffree";
 
@@ -84,11 +84,12 @@ export default function DiscussionLocale() {
     <div className="my-3 flex flex-wrap gap-4"><button onClick={nouveau}>Nouvelle conversation</button><button onClick={supprimer}>Supprimer cette conversation</button></div>
     <div role="log" className="space-y-3">{active.tours.map((tour, index) => <article key={index} className="rounded-xl bg-blue-50 p-4">
       <h3 className="font-semibold break-words">{tour.question}</h3><p className="mt-2 whitespace-pre-line">{tour.resultat.texte}</p>
-    </article>)}</div>
-    {dernier?.analyse && <details className="my-3"><summary>Graphique des mesures fictives (mg/dL)</summary>
-      <ol>{statistiques(dernier.contexte.periode).serie.map((m,i) => <li key={i} className="flex flex-wrap items-center gap-2">
+    {tour.resultat.analyse && <details className="my-3"><summary>Graphique des mesures fictives (mg/dL)</summary>
+      <ol>{statistiques(tour.resultat.contexte.periode).serie.map((m,i) => <li key={i} className="flex flex-wrap items-center gap-2">
         <span>{m.date}</span><meter min={0} max={200} value={m.glycemie} aria-label={`Glycémie fictive du ${m.date}`}/><span>{m.glycemie} mg/dL</span>
-      </li>)}</ol></details>}
+      </li>)}</ol><button type="button" className="underline" onClick={() => telecharger(exporterMesures(tour.resultat.contexte.periode), "diabia-mesures-fictives.csv", "text/csv;charset=utf-8")}>Exporter les mesures du graphique (CSV)</button></details>}
+    </article>)}</div>
+
     <form className="my-4 space-y-3" onSubmit={e => { e.preventDefault(); envoyer(question); }}>
       <label>Ta question<textarea className={fieldClassName} maxLength={600} value={question} onChange={e => saisir(e.target.value)}/></label>
       <label className="block"><input type="checkbox" checked={detail} onChange={e => expliquer(e.target.checked)}/> Expliquer le calcul</label>

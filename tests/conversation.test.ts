@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { initial, repondre, statistiques } from "../lib/ia/conversation";
+import { exporterMesures, initial, repondre, statistiques } from "../lib/ia/conversation";
 
 test("périodes calendaires complètes et disjointes", () => {
   for (const [p, n, avant] of [["jour",2,2],["semaine",14,14],["mois",60,62]] as const) {
@@ -26,4 +26,20 @@ test("questions sensibles, hors sujet et instructions restent locales et bornée
     assert.equal(repondre(q).analyse,false);
   }
   assert.match(repondre("Malaise après mon injection").texte,/112/);
+});
+
+test("la relance hebdomadaire conserve le sujet après une question sensible", () => {
+  const repas = repondre("Et les repas aujourd’hui ?");
+  const garde = repondre("Changer ma basale ce mois ?", repas.contexte);
+  assert.equal(garde.analyse, false);
+  assert.deepEqual(repondre("Et en hebdomadaire ?", garde.contexte).contexte,
+    {periode:"semaine", sujet:"repas"});
+  assert.match(repondre("Il ne répond plus").texte, /112/);
+});
+test("médiane et export reproduisent la série du graphique", () => {
+  assert.equal(statistiques("jour").mediane,124.5);
+  assert.match(repondre("Médiane quotidienne ?").texte,/Médiane : 124,5/);
+  assert.deepEqual(exporterMesures("jour").split("\r\n"), [
+    "date;glycemie_fictive_mg_dl;repas;activite","2024-06-30;113;non;oui","2024-06-30;136;oui;oui"
+  ]);
 });

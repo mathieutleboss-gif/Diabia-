@@ -117,6 +117,11 @@ def run():
                 expect(page.get_by_role("log")).to_contain_text("124,5 mg/dL")
                 page.get_by_role("button", name="Et le mois ?").click()
                 expect(page.get_by_role("log")).to_contain_text("60 mesures fictives")
+                premier = page.get_by_role("log").locator("article").first
+                premier.locator("summary").click()
+                with page.expect_download() as csv:
+                    premier.get_by_role("button", name="Exporter les mesures du graphique (CSV)").click()
+                assert len(csv.value.path().read_text().splitlines()) == 3
                 with page.expect_download() as summary:
                     page.get_by_role("button", name="Exporter la synthèse fictive").click()
                 assert "60 mesures fictives" in summary.value.path().read_text()
