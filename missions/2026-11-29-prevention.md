@@ -13,7 +13,7 @@ Aucun déploiement réalisé par cette mission.
 Aucune preuve de fonctionnement en production recueillie pour cette mission.
 
 ### Problèmes connus
-main était à 6d88828 au relevé. La fusion de audit/architecture-sante avec la lignée IA présente six conflits. Les deux commits historiques de refonte-analyse (incluant develop) divergent depuis le socle initial. La création de règles GitHub a retourné HTTP 403 pour l’intégration.
+main était à 6d88828 au relevé. Les six conflits de audit/architecture-sante ont été résolus au commit 0ee60b6 ; les cinq tests Worker ont réussi en local. Les deux commits historiques de refonte-analyse (incluant develop) divergent depuis le socle initial. La création de règles GitHub a retourné HTTP 403 pour l’intégration.
 
 ### Prochaines étapes
-Réconcilier les changements d’architecture et les deux commits historiques avec revue des protections, obtenir le contrôle verify vert, activer les règles serveur et vérifier leur application avant fusion. Consigner les preuves de déploiement et de recette sur données fictives lorsqu’elles existent.
+Évaluer les deux commits historiques avec revue des protections, obtenir le contrôle verify vert, activer les règles serveur et vérifier leur application avant fusion. Consigner les preuves de déploiement et de recette sur données fictives lorsqu’elles existent.
