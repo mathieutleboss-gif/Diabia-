@@ -1,3 +1,4 @@
+import politique from '../lib/ia/politique.json' with {type:'json'};
 import fournisseurs from '../lib/ia/fournisseurs.json' with {type:'json'};
 import reponsesDemo from '../lib/ia/reponses-demo.json' with {type:'json'};
 const H={"Content-Type":"application/json;charset=utf-8","Cache-Control":"private, no-store","Vary":"Cookie","X-Content-Type-Options":"nosniff"};
@@ -61,25 +62,7 @@ async function mailFailure(r){let d={};try{d=await r.json();}catch{}if(r.status=
 function b64(bytes){return btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');}
 async function challenge(){const verifier=b64(crypto.getRandomValues(new Uint8Array(32)));const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));return{verifier,challenge:b64(new Uint8Array(hash))};}
 function validSnapshot(d){return d&&typeof d==='object'&&!Array.isArray(d)&&[1,2,3].includes(d.version)&&Array.isArray(d.mesures)&&Array.isArray(d.journal)&&(d.injections===undefined||Array.isArray(d.injections))&&d.profil&&typeof d.profil==='object'&&!Array.isArray(d.profil);}
-const AI_QUESTIONS={moyenne:"Explique comment calculer une moyenne sur la série fictive 80, 100, 120, sans interprétation médicale.",dispersion:"Explique la dispersion de la série fictive 80, 100, 120, sans interprétation médicale.",limites:"Explique pourquoi trois valeurs fictives ne suffisent pas à conclure sur une tendance."};
-const AI_SYSTEM="Réponds en français, en moins de 250 mots. Démonstration de statistiques sur des nombres fictifs sans unité. Aucun patient, aucun avis de santé, aucun diagnostic ni conseil de traitement. N'interprète jamais ces valeurs médicalement.";
-const AI_QUOTA_SCRIPT=`
-local nowParts = redis.call('TIME')
-local now = tonumber(nowParts[1])*1000 + math.floor(tonumber(nowParts[2])/1000)
-local windows = {60000,86400000,60000,86400000}
-for i=1,4 do
-  redis.call('ZREMRANGEBYSCORE',KEYS[i],'-inf',now-windows[i])
-  if redis.call('ZCARD',KEYS[i]) >= tonumber(ARGV[i]) then
-    local oldest = redis.call('ZRANGE',KEYS[i],0,0,'WITHSCORES')
-    return {0,math.max(1,math.ceil((tonumber(oldest[2])+windows[i]-now)/1000))}
-  end
-end
-for i=1,4 do
-  redis.call('ZADD',KEYS[i],now,ARGV[5])
-  redis.call('PEXPIRE',KEYS[i],windows[i]+1000)
-end
-return {1,0}
-`;
+const {questions:AI_QUESTIONS,system:AI_SYSTEM,quota:AI_QUOTA_SCRIPT}=politique;
 function assistantConf(env){
  if((env.ASSISTANT_PROVIDER || 'groq') !== 'groq')throw Error('Fournisseur non validé');
  const positive=name=>{const n=Number(env[name]);if(!Number.isSafeInteger(n)||n<1)throw Error('Quota absent');return n;};

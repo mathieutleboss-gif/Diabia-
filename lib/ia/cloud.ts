@@ -1,12 +1,9 @@
+import politique from "./politique.json";
 import fournisseurs from "./fournisseurs.json";
 import { createHmac, timingSafeEqual, randomUUID } from "node:crypto";
 
-export const DEMO_QUESTIONS = {
-  moyenne: "Explique comment calculer une moyenne sur la série fictive 80, 100, 120, sans interprétation médicale.",
-  dispersion: "Explique la dispersion de la série fictive 80, 100, 120, sans interprétation médicale.",
-  limites: "Explique pourquoi trois valeurs fictives ne suffisent pas à conclure sur une tendance.",
-} as const;
-export const SYSTEM = "Réponds en français, en moins de 250 mots. Démonstration de statistiques sur des nombres fictifs sans unité. Aucun patient, aucun avis de santé, aucun diagnostic ni conseil de traitement. N'interprète jamais ces valeurs médicalement.";
+export const DEMO_QUESTIONS = politique.questions;
+export const SYSTEM = politique.system;
 export const RESERVED_TOKENS = 4096;
 
 function positive(name: string): number {
@@ -41,23 +38,7 @@ export function authenticatedUser(request: Request, secret: string): string | nu
 
 // Réservation atomique dans Redis partagé ; aucune remise à zéro lors d'un redéploiement.
 // Fenêtres glissantes : elles protègent aussi chaque fenêtre calendaire du fournisseur.
-export const RESERVE_SCRIPT = `
-local nowParts = redis.call('TIME')
-local now = tonumber(nowParts[1])*1000 + math.floor(tonumber(nowParts[2])/1000)
-local windows = {60000,86400000,60000,86400000}
-for i=1,4 do
-  redis.call('ZREMRANGEBYSCORE',KEYS[i],'-inf',now-windows[i])
-  if redis.call('ZCARD',KEYS[i]) >= tonumber(ARGV[i]) then
-    local oldest = redis.call('ZRANGE',KEYS[i],0,0,'WITHSCORES')
-    return {0,math.max(1,math.ceil((tonumber(oldest[2])+windows[i]-now)/1000))}
-  end
-end
-for i=1,4 do
-  redis.call('ZADD',KEYS[i],now,ARGV[5])
-  redis.call('PEXPIRE',KEYS[i],windows[i]+1000)
-end
-return {1,0}
-`;
+export const RESERVE_SCRIPT = politique.quota;
 export async function reserveQuota(user: string, config: ReturnType<typeof cloudConfig>) {
   const prefix = "diabia:{assistant}:";
   const keys = [`${prefix}global:minute`, `${prefix}global:day`, `${prefix}${user}:minute`, `${prefix}${user}:day`];

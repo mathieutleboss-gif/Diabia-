@@ -1,0 +1,9 @@
+{
+  "questions": {
+    "moyenne": "Explique comment calculer une moyenne sur la série fictive 80, 100, 120, sans interprétation médicale.",
+    "dispersion": "Explique la dispersion de la série fictive 80, 100, 120, sans interprétation médicale.",
+    "limites": "Explique pourquoi trois valeurs fictives ne suffisent pas à conclure sur une tendance."
+  },
+  "system": "Réponds en français, en moins de 250 mots. Démonstration de statistiques sur des nombres fictifs sans unité. Aucun patient, aucun avis de santé, aucun diagnostic ni conseil de traitement. N'interprète jamais ces valeurs médicalement.",
+  "quota": "\nlocal nowParts = redis.call('TIME')\nlocal now = tonumber(nowParts[1])*1000 + math.floor(tonumber(nowParts[2])/1000)\nlocal windows = {60000,86400000,60000,86400000}\nfor i=1,4 do\n  redis.call('ZREMRANGEBYSCORE',KEYS[i],'-inf',now-windows[i])\n  if redis.call('ZCARD',KEYS[i]) >= tonumber(ARGV[i]) then\n    local oldest = redis.call('ZRANGE',KEYS[i],0,0,'WITHSCORES')\n    return {0,math.max(1,math.ceil((tonumber(oldest[2])+windows[i]-now)/1000))}\n  end\nend\nfor i=1,4 do\n  redis.call('ZADD',KEYS[i],now,ARGV[5])\n  redis.call('PEXPIRE',KEYS[i],windows[i]+1000)\nend\nreturn {1,0}\n"
+}
