@@ -4743,5 +4743,18 @@
       "message": "A gitleaks generic-api-key was detected which attempts to identify hard-coded credentials.  It is not recommended to store credentials in source-code, as this risks secrets being leaked  and used by either an internal or external malicious adversary. It is recommended to use  environment variables to securely provide credentials or retrieve credentials from a  secure vault or HSM (Hardware Security Module). This rule can introduce a lot of false positives,  it is not recommended to be used in PR comments."
     },
     "digest": "ab17f34c049b490633f2b330c3f46d1ef475093304b2abebea6a1f2a93d1869f"
+  },
+  {
+    "check_id": "tmp.di-sast-rules.typescript.react.portability.i18next.jsx-not-internationalized",
+    "path": "app/assistant/Discussion.tsx",
+    "line": 93,
+    "column": 19,
+    "severity": "information",
+    "context": "<button type=\"button\" className=\"underline\" onClick={() => telecharger(expo",
+    "justification": "Libellé JSX statique en français. Le signal concerne la localisation et ne désigne aucune insertion HTML non échappée.",
+    "extra": {
+      "message": "JSX element not internationalized: 'Exporter les mesures du graphique (CSV)'.  You should support different languages in your website or app with internationalization. Instead, use packages such as `i18next` in order to internationalize your elements."
+    },
+    "digest": "ee17797885a142b4798a2d4dedcf0fbbf6bd597fe9db86d055841883d7b7bdaf"
   }
 ]
