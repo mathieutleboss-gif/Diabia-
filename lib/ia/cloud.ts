@@ -62,7 +62,7 @@ export async function reserveQuota(user: string, config: ReturnType<typeof cloud
   const response = await fetch(config.redisUrl, {
     method: "POST", headers: { Authorization: `Bearer ${config.redisToken}`, "Content-Type": "application/json" },
     body: JSON.stringify(["EVAL", RESERVE_SCRIPT, "4", ...keys, config.rpm, config.rpd, 2, 10, randomUUID()]),
-    signal: AbortSignal.timeout(5000), cache: "no-store",
+    signal: AbortSignal.timeout(5000), redirect: "error", cache: "no-store",
   });
   if (!response.ok) throw new Error("Compteur indisponible");
   const data = await response.json() as { result?: number[]; error?: string };

@@ -14,7 +14,7 @@ export function createAccountDeleteHandler(config,transport=fetch){
    const bytes=new Uint8Array(length);let offset=0;for(const v of chunks){bytes.set(v,offset);offset+=v.length;}
    let input;try{input=JSON.parse(new TextDecoder().decode(bytes));}catch{return reply({error:'Format invalide.'},400);}
    if(!input||Object.keys(input).some(k=>!['password','confirmation'].includes(k))||input.confirmation!=='SUPPRIMER'||typeof input.password!=='string'||!input.password||input.password.length>256)return reply({error:'Mot de passe et confirmation SUPPRIMER requis.'},400);
-   const call=(path,{method='GET',body,auth=authorization,admin=false}={})=>transport(config.url+path,{method,headers:{apikey:admin?config.adminKey:config.publicKey,...(auth?{Authorization:auth}:{}),'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(6000),cache:'no-store'});
+   const call=(path,{method='GET',body,auth=authorization,admin=false}={})=>transport(config.url+path,{method,headers:{apikey:admin?config.adminKey:config.publicKey,...(auth?{Authorization:auth}:{}),'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(6000),redirect:'error',cache:'no-store'});
    const check=await call('/auth/v1/user');if(!check.ok)return reply({error:'Session expirée. Reconnecte-toi.'},401);
    const user=await check.json();if(typeof user.id!=='string'||!/^[\da-f-]{36}$/i.test(user.id)||typeof user.email!=='string')return reply({error:'Session invalide.'},401);
    const login=await call('/auth/v1/token?grant_type=password',{method:'POST',auth:null,body:{email:user.email,password:input.password}});

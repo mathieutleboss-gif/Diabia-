@@ -4,8 +4,17 @@ function json(data,status=200,cookies=[]){const headers=new Headers(H);for(const
 function cookie(name,value,age){return `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${age}; Secure; HttpOnly; SameSite=Lax`;}
 function cookiesOf(request){return Object.fromEntries((request.headers.get('cookie')||'').split(';').flatMap(c=>{const i=c.indexOf('=');if(i<0)return[];try{return [[c.slice(0,i).trim(),decodeURIComponent(c.slice(i+1))]];}catch{return[];}}));}
 function clear(){return[cookie(AT,'',0),cookie(RT,'',0),cookie(PK,'',0),cookie(FLOW,'',0)];}
-function conf(env){if(!env?.DIABIA_SUPABASE_URL||!env?.DIABIA_SUPABASE_KEY)return null;try{const url=new URL(env.DIABIA_SUPABASE_URL);if(url.protocol!=='https:'||url.username||url.password||url.pathname!=='/'||url.search||url.hash)return null;return {url:url.origin,key:env.DIABIA_SUPABASE_KEY,sync:env.DIABIA_REMOTE_HEALTH_APPROVED==='true'};}catch{return null;}}
-async function backend(c,path,{method='GET',body,token,timeout=12000}={}){return fetch(c.url+path,{method,headers:{apikey:c.key,...(token?{Authorization:`Bearer ${token}`}:{}) ,'Content-Type':'application/json'},...(body!==undefined?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(timeout),cache:'no-store'});}
+function privilegedKey(key) {
+ if (key.startsWith('sb_secret_')) return true;
+ const payload = key.split('.')[1];
+ if (!payload) return false;
+ try {
+  const claims = JSON.parse(atob(payload.replaceAll('-', '+').replaceAll('_', '/')));
+  return claims.role === 'service_role';
+ } catch { return false; }
+}
+function conf(env){if(!env?.DIABIA_SUPABASE_URL||!env?.DIABIA_SUPABASE_KEY||privilegedKey(env.DIABIA_SUPABASE_KEY))return null;try{const url=new URL(env.DIABIA_SUPABASE_URL);if(url.protocol!=='https:'||url.username||url.password||url.pathname!=='/'||url.search||url.hash)return null;return {url:url.origin,key:env.DIABIA_SUPABASE_KEY,sync:env.DIABIA_REMOTE_HEALTH_APPROVED==='true'};}catch{return null;}}
+async function backend(c,path,{method='GET',body,token,timeout=12000}={}){return fetch(c.url+path,{method,headers:{apikey:c.key,...(token?{Authorization:`Bearer ${token}`}:{}) ,'Content-Type':'application/json'},...(body!==undefined?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(timeout),redirect:'error',cache:'no-store'});}
 function tokens(data){if(typeof data.access_token!=='string'||typeof data.refresh_token!=='string')throw new Error('Session invalide');return [cookie(AT,data.access_token,Math.min(3600,Math.max(60,Number(data.expires_in)||3600))),cookie(RT,data.refresh_token,2592000)];}
 async function verifiedSession(c,user,token,set){const r=await backend(c,'/rest/v1/rpc/diabia_session_active',{method:'POST',token,body:{}});if(!r.ok)throw new Error('Vérification de session indisponible');if(await r.json()!==true)return null;return{user:{id:user.id,email:user.email,name:typeof user.user_metadata?.name==='string'?user.user_metadata.name.slice(0,200):user.email},token,set};}
 async function identity(request,c){const cs=cookiesOf(request);let token=cs[AT],set=[];
@@ -65,11 +74,11 @@ async function assistantRoute(request,c,env){
  const hashed=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(session.user.id)))).map(v=>v.toString(16).padStart(2,'0')).join('');
  const prefix='diabia:{assistant}:';
  const keys=[prefix+'global:minute',prefix+'global:day',prefix+hashed+':minute',prefix+hashed+':day'];
- const quota=await fetch(env.UPSTASH_REDIS_REST_URL,{method:'POST',headers:{Authorization:'Bearer '+env.UPSTASH_REDIS_REST_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(['EVAL',AI_QUOTA_SCRIPT,'4',...keys,config.rpm,config.rpd,2,10,crypto.randomUUID()]),signal:AbortSignal.timeout(5000),cache:'no-store'});
+ const quota=await fetch(env.UPSTASH_REDIS_REST_URL,{method:'POST',headers:{Authorization:'Bearer '+env.UPSTASH_REDIS_REST_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(['EVAL',AI_QUOTA_SCRIPT,'4',...keys,config.rpm,config.rpd,2,10,crypto.randomUUID()]),signal:AbortSignal.timeout(5000),redirect:'error',cache:'no-store'});
  if(!quota.ok)return json({error:'Compteur indisponible : aucun appel IA effectué.'},503,session.set);
  const limit=await quota.json();if(limit.error||!Array.isArray(limit.result)||limit.result.length!==2||![0,1].includes(limit.result[0])||!Number.isFinite(limit.result[1]))return json({error:'Compteur invalide : aucun appel IA effectué.'},503,session.set);
  if(limit.result[0]===0){const r=json({error:'Limite de demandes atteinte. Réessaie plus tard.'},429,session.set);r.headers.set('Retry-After',String(Math.max(1,limit.result[1])));return r;}
- const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+env.GROQ_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model:config.model,temperature:0.1,max_tokens:600,messages:[{role:'system',content:AI_SYSTEM},{role:'user',content:AI_QUESTIONS[d.questionId]}]}),signal:AbortSignal.timeout(30000),cache:'no-store'});
+ const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+env.GROQ_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model:config.model,temperature:0.1,max_tokens:600,messages:[{role:'system',content:AI_SYSTEM},{role:'user',content:AI_QUESTIONS[d.questionId]}]}),signal:AbortSignal.timeout(30000),redirect:'error',cache:'no-store'});
  if(!r.ok){const result=json({error:r.status===429?'Quota fournisseur atteint.':'Fournisseur temporairement indisponible.'},r.status===429?429:502,session.set);if(r.status===429)result.headers.set('Retry-After','60');return result;}
  const data=await r.json(),answer=data.choices?.[0]?.message?.content;
  return typeof answer==='string'&&answer.trim()?json({reponse:answer,mode:'demo'},200,session.set):json({error:'Réponse vide.'},502,session.set);

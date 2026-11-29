@@ -24,7 +24,7 @@ export function createHandler(assets) {
   const route=path.endsWith("/")?`${path}index.html`:path;
   const entry=assets[route]||assets["/404.html"]||assets["/404/index.html"];
   if(!entry)return new Response("Page introuvable",{status:404});
-  const bytes=Uint8Array.from(atob(entry.body),c=>c.charCodeAt(0));
-  return new Response(request.method==="HEAD"?null:bytes,{status:assets[route]?200:404,headers:{"Content-Type":entry.type,"Cache-Control":route.startsWith("/_next/static/")?"public, max-age=31536000, immutable":"private, max-age=0, must-revalidate","X-Content-Type-Options":"nosniff","Referrer-Policy":"strict-origin-when-cross-origin","Permissions-Policy":"camera=(), microphone=(), geolocation=()","Content-Security-Policy":"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"}});
+  const bytes=request.method==="HEAD"?null:Uint8Array.fromBase64 ? Uint8Array.fromBase64(entry.body) : Uint8Array.from(atob(entry.body),c=>c.charCodeAt(0));
+  return new Response(bytes,{status:assets[route]?200:404,headers:{"Content-Type":entry.type,"Cache-Control":assets[route]&&route.startsWith("/_next/static/")?"public, max-age=31536000, immutable":"private, max-age=0, must-revalidate","X-Content-Type-Options":"nosniff","Referrer-Policy":"strict-origin-when-cross-origin","Permissions-Policy":"camera=(), microphone=(), geolocation=()","Content-Security-Policy":"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"}});
  }};
 }
