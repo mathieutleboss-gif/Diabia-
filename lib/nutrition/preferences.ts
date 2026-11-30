@@ -1,6 +1,7 @@
 import {lireValeurLocale,sauvegarderLocal} from '../storage';
 import {foodById} from './ciqual';
-export const NUTRITION_PREFS_KEY='diabia_nutrition_preferences_v1';
+import {STORAGE_KEYS} from '../storageKeys';
+export const NUTRITION_PREFS_KEY=STORAGE_KEYS.nutrition;
 export type Preferences={version:1;favoris:string[];recents:string[]};
 export const emptyPreferences=():Preferences=>({version:1,favoris:[],recents:[]});
 export function normaliserPreferences(value:unknown):Preferences{

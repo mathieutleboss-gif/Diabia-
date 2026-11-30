@@ -14,3 +14,21 @@ test('photos : fichiers JPEG légers et correspondances explicites sans repli ap
 test('favoris et récents sont uniques, filtrés et limités à douze',()=>{let p=emptyPreferences();p=basculerFavori(p,'ciqual:9100');assert.deepEqual(p.favoris,['ciqual:9100']);p=basculerFavori(p,'ciqual:9100');assert.deepEqual(p.favoris,[]);for(const f of alimentsCiqual.slice(0,20))p=choisirRecent(p,f.id);assert.equal(p.recents.length,12);const id=p.recents[5];p=choisirRecent(p,id);assert.equal(p.recents[0],id);assert.equal(new Set(p.recents).size,12);assert.deepEqual(normaliserPreferences({version:1,favoris:['inconnu',id,id],recents:[]}).favoris,[id]);});
 test('persistance, changement de compte et stockage corrompu sans écrasement',()=>{const map=new Map<string,string>();Object.defineProperty(globalThis,'window',{value:{dispatchEvent(){}},configurable:true});Object.defineProperty(globalThis,'localStorage',{value:{getItem:(k:string)=>map.get(k)??null,setItem:(k:string,v:string)=>map.set(k,v)},configurable:true});activerEspaceCompte('diabia:fiction-A');const p=choisirRecent(basculerFavori(emptyPreferences(),'ciqual:9104'),'ciqual:13005');assert.equal(enregistrerPreferences(p),true);assert.deepEqual(lirePreferences(),p);activerEspaceCompte('diabia:fiction-B');assert.deepEqual(lirePreferences(),emptyPreferences());assert.equal(enregistrerPreferences(basculerFavori(emptyPreferences(),'ciqual:9100')),true);activerEspaceCompte('diabia:fiction-A');assert.deepEqual(lirePreferences(),p);const key=[...map.keys()].find(k=>k.includes('fiction-A')&&k.endsWith(NUTRITION_PREFS_KEY))!;map.set(key,'{invalid');assert.equal(enregistrerPreferences(emptyPreferences()),false);assert.equal(map.get(key),'{invalid');});
 test('sélection, modification, retrait, valeurs absentes et total arrondi après addition',()=>{let lines:MealLine[]=[];lines=ajouterAliment(lines,'ciqual:9104');lines=ajouterAliment(lines,'ciqual:9104');assert.equal(lines.length,1);lines=modifierPortion(lines,'ciqual:9104','150,5');assert.equal(totalRepas(lines),49.97);lines=ajouterAliment(lines,'ciqual:9100');assert.equal(totalRepas(lines),127.47);assert.equal(totalRepas(modifierPortion(lines,'ciqual:9100','-1')),null);assert.equal(totalRepas(modifierPortion(lines,'ciqual:9100','2001')),null);assert.equal(retirerAliment(lines,'ciqual:9100').length,1);assert.equal(totalRepas([{foodId:'ciqual:9100',grammes:'0.02'},{foodId:'ciqual:9104',grammes:'0.02'}]),0.02);const absent=alimentsCiqual.find(f=>f.glucidesPour100g===null)!;assert.equal(totalRepas([{foodId:absent.id,grammes:'100'}]),null);let many:MealLine[]=[];for(const f of alimentsCiqual.slice(0,25))many=ajouterAliment(many,f.id);assert.equal(many.length,20);assert.equal(ajouterAliment([], 'inconnu').length,0);});
+
+test('le catalogue entier est consultable et les ligatures sont équivalentes', () => {
+ const catalogue = chercherAliments('');
+ assert.equal(catalogue.foods.length, 3484);
+ const oeufs = chercherAliments('oeuf');
+ assert.ok(oeufs.total > 0);
+ assert.deepEqual(chercherAliments('œuf'), oeufs);
+});
+
+test('une étiquette corrige uniquement la ligne du repas', () => {
+ const line = {foodId:'ciqual:9100', grammes:'150'};
+ assert.equal(totalRepas([{...line, glucidesEtiquette:'20,5'}]), 30.75);
+ assert.equal(totalRepas([{...line, glucidesEtiquette:'0'}]), 0);
+ assert.equal(totalRepas([{...line, glucidesEtiquette:''}]), totalRepas([line]));
+ for (const value of ['-1','101','NaN']) {
+  assert.equal(totalRepas([{...line, glucidesEtiquette:value}]), null);
+ }
+});

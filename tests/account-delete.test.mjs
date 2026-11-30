@@ -15,7 +15,7 @@ test('un mauvais mot de passe ne révoque ni ne supprime le compte',async()=>{
  assert.equal((await handler(req())).status,401);assert.equal(paths.length,2);assert.ok(paths.every(p=>!p.includes('admin/users')&&!p.includes('logout')));
 });
 test('la suppression revérifie le propriétaire, révoque toutes les sessions puis supprime seulement son compte',async()=>{
- const paths=[];const handler=createAccountDeleteHandler(config,async(url,options)=>{paths.push(url);
+ const paths=[];const handler=createAccountDeleteHandler(config,async(url,options)=>{paths.push(url);assert.equal(options.redirect,"error");
  if(url.endsWith('/auth/v1/user'))return Response.json({id:uid,email:'fiction@example.invalid'});
  if(url.includes('grant_type=password')){assert.equal(JSON.parse(options.body).email,'fiction@example.invalid');return Response.json({user:{id:uid},access_token:'fresh-token'});}
  if(url.includes('/logout?scope=global')){assert.equal(options.headers.Authorization,'Bearer fresh-token');return new Response(null,{status:204});}

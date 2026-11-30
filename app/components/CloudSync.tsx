@@ -62,15 +62,15 @@ export default function CloudSync({children}:{children:React.ReactNode}){
   }catch(e){if(valid(g))setError(e instanceof Error?e.message:'Récupération impossible.');}
   finally{if(valid(g)){s.running=false;setBusy(false);}}
  }
- const actions=useRef({save:()=>save(false),check});actions.current={save:()=>save(false),check};
+ const actions=useRef({save:()=>save(false),check});useEffect(()=>{actions.current={save:()=>save(false),check};});
  useEffect(()=>{
-  state.current={active:enabled,generation:state.current.generation+1,running:false,paused:false,dirty:false,saved:'',remote:null};setBusy(false);setConflict(false);setError('');if(!enabled){setStatus('Synchronisation non activée');return;}
+  state.current={active:enabled,generation:state.current.generation+1,running:false,paused:false,dirty:false,saved:'',remote:null};if(!enabled)return;
   void actions.current.check();
   function change(event:Event){edits.current++;if(event instanceof CustomEvent&&event.detail?.action==='clear-local'){pause('Données locales effacées : synchronisation mise en pause');return;}try{state.current.dirty=signature(exporterDonneesLocales())!==state.current.saved;if(state.current.dirty&&!state.current.running)queue();}catch{}}
   function storage(event:StorageEvent){const prefix=`diabia:compte:${encodeURIComponent(namespace)}:`;if(event.key!==null&&!event.key.startsWith(prefix))return;if(event.key?.endsWith('diabia_sync_meta')||event.key?.endsWith('diabia_storage_probe'))return;if(event.newValue===null){edits.current++;pause('Données effacées dans un autre onglet : synchronisation mise en pause');return;}change(event);}
   function focus(){if(state.current.paused)return;if(state.current.remote===null||!state.current.dirty)void actions.current.check();else queue();}
   window.addEventListener('diabia:storage',change);window.addEventListener('storage',storage);window.addEventListener('focus',focus);window.addEventListener('online',focus);
   return()=>{state.current.active=false;state.current.generation++;clearTimeout(timer.current);window.removeEventListener('diabia:storage',change);window.removeEventListener('storage',storage);window.removeEventListener('focus',focus);window.removeEventListener('online',focus);};
- },[enabled,user?.id]);
+ },[enabled,namespace]);
  return <Context.Provider value={{status,error,busy,conflict,enabled,save:()=>save(true),download,check}}>{children}</Context.Provider>;
 }

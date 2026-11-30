@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { activerEspaceCompte, supprimerDonneesLocales, exporterDonneesLocales, lireValeurLocale, migrerStockageLocal, restaurerDonneesLocales, sauvegarderLocal, verifierStockage } from "../lib/storage";
+import { lireSauvegardeBrute, activerEspaceCompte, supprimerDonneesLocales, exporterDonneesLocales, lireValeurLocale, migrerStockageLocal, restaurerDonneesLocales, sauvegarderLocal, verifierStockage } from "../lib/storage";
 import { STORAGE_KEYS } from "../lib/storageKeys";
 function navigateur(failure?: (action:string,key:string)=>void) {
   const data=new Map<string,string>();
@@ -73,4 +73,43 @@ test("les espaces de deux comptes restent indépendants après sauvegarde, resta
   activerEspaceCompte('compte-B');assert.equal(exporterDonneesLocales().mesures.length,0);assert.ok(restaurerDonneesLocales({version:3,mesures:[{id:'B',glycemie:140}],journal:[],profil:{prenom:'B'}}));
   activerEspaceCompte('compte-A');assert.equal(exporterDonneesLocales().mesures[0].glycemie,120);assert.equal(exporterDonneesLocales().profil.prenom,'A');
   activerEspaceCompte('compte-B');assert.equal(exporterDonneesLocales().mesures[0].glycemie,140);assert.equal(data.size,10);
+});
+
+test("effacer un espace retire son historique alimentaire et préserve celui du second compte",()=>{
+ navigateur();
+ for(const account of ['A','B']){
+  activerEspaceCompte(account);
+  assert.ok(sauvegarderLocal(STORAGE_KEYS.nutrition,{recents:[account]}));
+ }
+ assert.ok(supprimerDonneesLocales());
+ assert.equal(lireValeurLocale(STORAGE_KEYS.nutrition,'absent'),'absent');
+ activerEspaceCompte('A');
+ assert.deepEqual(JSON.parse(lireValeurLocale(STORAGE_KEYS.nutrition,'null')),{recents:['A']});
+});
+
+test("une version future ne peut pas être écrasée, restaurée ou effacée par un ancien client",()=>{
+ const data=navigateur();
+ activerEspaceCompte("future");
+ data.set("diabia:compte:future:"+STORAGE_KEYS.version,"999");
+ data.set("diabia:compte:future:mesures","[]");
+ const avant=[...data];
+ assert.equal(migrerStockageLocal(),false);
+ assert.equal(sauvegarderLocal("mesures",[]),false);
+ assert.equal(restaurerDonneesLocales({mesures:[],journal:[],profil:{}}),false);
+ assert.equal(supprimerDonneesLocales(),false);
+ assert.throws(()=>exporterDonneesLocales());
+ assert.deepEqual([...data],avant);
+});
+
+test("la copie avant chiffrement conserve les champs additionnels et refuse une source illisible",()=>{
+ const data=navigateur();
+ activerEspaceCompte("archive");
+ const key="diabia:compte:archive:mesures";
+ data.set(key,'[{"glycemie":"120,5","champHistorique":"fictif"}]');
+ assert.deepEqual(lireSauvegardeBrute().mesures,JSON.parse(data.get(key)!));
+ data.set(key,"");
+ const avant=[...data];
+ assert.throws(()=>lireSauvegardeBrute());
+ assert.equal(migrerStockageLocal(),false);
+ assert.deepEqual([...data],avant);
 });

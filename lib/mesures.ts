@@ -1,4 +1,4 @@
-import type { Mesure } from "./analyses/types";
+import type { InjectionInsuline, Mesure } from "./analyses/types";
 import { obtenirTimestamp } from "./dates";
 import { lireDoseInsuline } from "./insuline";
 
@@ -22,7 +22,7 @@ function cellule(value: string | number | undefined) {
   const protege = /^[\s\uFEFF]*[=+\-@＝＋－＠]|^[\t\r\n]/.test(text) ? `'${text}` : text;
   return `"${protege.replace(/"/g, '""')}"`;
 }
-export function exporterMesuresCSV(mesures: Mesure[], injections: import("./analyses/types").InjectionInsuline[] = []): string {
+export function exporterMesuresCSV(mesures: Mesure[], injections: InjectionInsuline[] = []): string {
   const rows = mesures.map(m => {
     const temps = obtenirTimestamp(m);
     const date = temps === null ? m.date || "" : new Date(temps).toLocaleDateString("fr-FR");
@@ -34,9 +34,9 @@ export function exporterMesuresCSV(mesures: Mesure[], injections: import("./anal
   return "\uFEFFglycémie;date;heure;insuline;note;timestamp;type_insuline\r\n" + rows.join("\r\n");
 }
 
-export function fusionnerInjections(actuelles: import("./analyses/types").InjectionInsuline[], nouvelles: import("./analyses/types").InjectionInsuline[], mesures: Mesure[] = []) {
+export function fusionnerInjections(actuelles: InjectionInsuline[], nouvelles: InjectionInsuline[], mesures: Mesure[] = []) {
   const cle=(i:{timestamp?:string;date?:string;heure?:string;dose:number;note?:string})=>JSON.stringify([obtenirTimestamp(i),i.dose,i.note?.trim()||""]);
-  const exacte=(i:import("./analyses/types").InjectionInsuline)=>`${cle(i)}:${i.type||"non_precise"}`;
+  const exacte=(i:InjectionInsuline)=>`${cle(i)}:${i.type||"non_precise"}`;
   const connus=new Set(actuelles.map(exacte));
   const anciens=new Map<string,number>();
   for(const m of mesures){const dose=lireDoseInsuline(m.insuline);if(dose===null)continue;const key=cle({...m,dose});anciens.set(key,(anciens.get(key)||0)+1);}
@@ -45,6 +45,6 @@ export function fusionnerInjections(actuelles: import("./analyses/types").Inject
   return {injections:resultat,ajoutees:resultat.length-actuelles.length,doublons};
 }
 
-export function exporterInjectionsCSV(injections:import("./analyses/types").InjectionInsuline[]) {
+export function exporterInjectionsCSV(injections:InjectionInsuline[]) {
   return "\uFEFFdate;heure;insuline;type_insuline;note;timestamp\r\n"+injections.map(i=>[i.date,i.heure,i.dose,i.type||"non_precise",i.note,i.timestamp].map(cellule).join(";" )).join("\r\n");
 }

@@ -36,9 +36,10 @@ test("la route assistant rejette une taille annoncée excessive", async () => {
   assert.equal(reponse.status, 413);
 });
 
+import reponsesDemo from "../lib/ia/reponses-demo.json";
 import { createHmac } from "node:crypto";
 import { GET } from "../app/api/assistant/route";
-import { authenticatedUser, cloudConfig, DEMO_QUESTIONS, RESERVED_TOKENS, SYSTEM } from "../lib/ia/cloud";
+import { authenticatedUser, cloudConfig, DEMO_QUESTIONS, GENERATION, RESERVED_TOKENS, SYSTEM } from "../lib/ia/cloud";
 
 function configure() {
   Object.assign(process.env, {
@@ -98,9 +99,9 @@ test("les tokens et la marge réduisent le plafond global", () => {
   configure();
   assert.equal(cloudConfig().rpm, 10);
   assert.equal(cloudConfig().rpd, 100);
-  for (const question of Object.values(DEMO_QUESTIONS)) {
+  for (const id of Object.keys(reponsesDemo) as (keyof typeof reponsesDemo)[]) {
     // Les octets UTF-8 fournissent une borne pessimiste pour ces prompts fixes.
-    assert.ok(Buffer.byteLength(SYSTEM + question) + 600 + 256 < RESERVED_TOKENS);
+    assert.ok(Buffer.byteLength(SYSTEM + GENERATION.instruction + JSON.stringify(reponsesDemo[id]) + DEMO_QUESTIONS[id]) + GENERATION.sortie + 256 < RESERVED_TOKENS);
   }
 });
 
@@ -158,4 +159,52 @@ test("un quota d'une requête par minute reste utilisable sans dépasser un appe
   configure();
   process.env.GROQ_QUOTA_RPM = "1";
   assert.equal(cloudConfig().rpm, 1);
+});
+
+test("une hallucination médicale du fournisseur est remplacée par la formulation fixe", async () => {
+  configure();
+  const original = global.fetch;
+  global.fetch = async url => String(url).includes("redis.invalid")
+    ? Response.json({ result: [1, 0] })
+    : Response.json({ choices: [{ message: { content: "Modifie ta dose dès maintenant" } }] });
+  try {
+    const response = await POST(signedRequest({ questionId: "moyenne" }));
+    assert.equal((await response.json()).reponse, "La somme des trois valeurs est 300. Diviser 300 par 3 donne une moyenne de 100.");
+  } finally { global.fetch = original; }
+});
+
+test("une panne HTTP ou réseau du fournisseur ne déclenche aucune relance", async () => {
+  configure();
+  const original = global.fetch;
+  try {
+    for (const panne of ["HTTP", "réseau"] as const) {
+      let appels = 0;
+      global.fetch = async url => {
+        if (String(url).includes("redis.invalid")) return Response.json({ result: [1, 0] });
+        appels++;
+        if (panne === "réseau") throw new TypeError("Réseau fictif indisponible");
+        return Response.json({}, { status: 503 });
+      };
+      const response = await POST(signedRequest({ questionId: "moyenne" }));
+      assert.equal(response.status, panne === "HTTP" ? 502 : 503);
+      assert.equal(appels, 1);
+    }
+  } finally { global.fetch = original; }
+});
+
+test("changer pour un fournisseur non validé bloque les appels sortants", async () => {
+  configure();
+  const ancien = process.env.ASSISTANT_PROVIDER;
+  const original = global.fetch;
+  let appels = 0;
+  global.fetch = async () => { appels++; throw new Error("Appel inattendu"); };
+  process.env.ASSISTANT_PROVIDER = "anthropic";
+  try {
+    assert.equal((await POST(signedRequest({ questionId: "limites" }))).status, 503);
+    assert.equal(appels, 0);
+  } finally {
+    global.fetch = original;
+    if (ancien === undefined) delete process.env.ASSISTANT_PROVIDER;
+    else process.env.ASSISTANT_PROVIDER = ancien;
+  }
 });

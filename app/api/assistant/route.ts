@@ -1,5 +1,6 @@
+import reponsesDemo from '../../../lib/ia/reponses-demo.json';
 import { NextResponse } from "next/server";
-import { authenticatedUser, cloudConfig, DEMO_QUESTIONS, reserveQuota, SYSTEM } from "../../../lib/ia/cloud";
+import { authenticatedUser, cloudConfig, DEMO_QUESTIONS, reserveQuota, GENERATION, SYSTEM } from "../../../lib/ia/cloud";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "no-store" };
@@ -42,10 +43,11 @@ export async function POST(request: Request) {
     const quota = await reserveQuota(user, config);
     if (!quota.allowed) return json({ error: "Limite de demandes atteinte. Réessaie plus tard." }, 429, { "Retry-After": String(quota.retryAfter) });
     // Pas de question libre, rapport, journal ou profil utilisateur dans cet appel.
-    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    const choix = reponsesDemo[body.questionId as keyof typeof reponsesDemo];
+    const response = await fetch(config.endpoint, {
       method: "POST", headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: config.model, temperature: 0.1, max_tokens: 600, messages: [{ role: "system", content: SYSTEM }, { role: "user", content: DEMO_QUESTIONS[body.questionId as keyof typeof DEMO_QUESTIONS] }] }),
-      signal: AbortSignal.timeout(30_000), cache: "no-store",
+      body: JSON.stringify({ model: config.model, temperature: 0.1, max_tokens: GENERATION.sortie, messages: [{ role: "system", content: SYSTEM + GENERATION.instruction + JSON.stringify(choix) }, { role: "user", content: DEMO_QUESTIONS[body.questionId as keyof typeof DEMO_QUESTIONS] }] }),
+      signal: AbortSignal.timeout(30_000), cache: "no-store", redirect: "error",
     });
     // Les échecs restent comptabilisés ; aucune relance automatique ni bascule payante.
     if (response.status === 429) return json({ error: "Quota fournisseur atteint. Réessaie plus tard." }, 429, { "Retry-After": "60" });
@@ -53,6 +55,6 @@ export async function POST(request: Request) {
     const data = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
     const reponse = data.choices?.[0]?.message?.content;
     if (typeof reponse !== "string" || !reponse.trim()) return json({ error: "Réponse IA vide." }, 502);
-    return json({ reponse, mode: "demo" });
+    return json({ reponse: choix.includes(reponse.trim()) ? reponse.trim() : choix[1], mode: "demo" });
   } catch { return json({ error: "Assistant indisponible. Aucun nouvel appel ne sera effectué automatiquement." }, 503); }
 }

@@ -2,7 +2,7 @@ name: Verify Diabia
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, prevention/consolidation, consolidation/diabia, recette/pre-production, audit/contre-audit-securite, audit/stockage-chiffre, fonctionnalites/intelligence-artificielle]
 permissions:
   contents: read
 jobs:
@@ -10,13 +10,54 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Vérifier les secrets dans Git
+        run: |
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl -fsSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$archive"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner .
+      - name: Vérifier le bilan de mission
+        run: python3 scripts/project-status.py --check
+      - name: Vérifier la fiche propre à la mission
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --no-tags origin "$BASE_SHA" "$HEAD_SHA"
+          test -n "$(git diff --name-only --diff-filter=A "$BASE_SHA" "$HEAD_SHA" -- 'missions/*.md')"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run lint -- --max-warnings=0
       - run: npm test
-      - run: npx tsc --noEmit
+      - run: sudo apt-get update -qq && sudo apt-get install -y age
+      - run: bash scripts/test-redis.sh
+      - run: bash scripts/test-rls.sh
+      - run: bash scripts/test-auth-local.sh
+      # Réutiliser le graphe incrémental TypeScript dans le build Next du même job.
+      - run: npx tsc --noEmit --tsBuildInfoFile .next/cache/.tsbuildinfo
       - run: npm run build
+      - run: node scripts/test-next-csp.mjs
       - run: npm run build:site
+        env:
+          NEXT_PUBLIC_DIABIA_COFFRE_RECETTE: "1"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r recette/ia/requirements.txt
+      - run: python -m unittest discover -s recette/ia -p "test_*.py"
+      - run: python -m pip install playwright==1.62.0
+      - run: python -m pip install semgrep==1.187.0
+      - run: bash scripts/scan-securite.sh
+      - run: python -m playwright install --with-deps chromium
+      - run: python scripts/test-interface.py
+        env:
+          NEXT_PUBLIC_DIABIA_COFFRE_RECETTE: "1"

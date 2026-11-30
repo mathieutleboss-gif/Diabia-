@@ -1,10 +1,11 @@
+import {createHmac} from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cloudRoute} from '../worker/diabia-cloud.mjs';
-const env={DIABIA_SUPABASE_URL:'https://provider.example.test',DIABIA_SUPABASE_KEY:'public-test-key',DIABIA_REMOTE_HEALTH_APPROVED:'true'};
+const env={DIABIA_SUPABASE_URL:'https://provider.example.test',DIABIA_SUPABASE_KEY:'public-test-key',DIABIA_REMOTE_HEALTH_APPROVED:'true',DIABIA_DATA_GATEWAY_KEY:'fixture-only'};
 function request(path,method='GET',data,headers={}){return new Request('https://diabia.example.test'+path,{method,headers:{...(method!=='GET'?{origin:'https://diabia.example.test','content-type':'application/json'}:{}),...headers},...(data?{body:JSON.stringify(data)}:{})});}
 test('aucun compte ni stockage distant actif sans configuration et approbation',async()=>{
- assert.deepEqual(await(await cloudRoute(request('/api/auth/config'),{})).json(),{available:false,syncAvailable:false});
+ assert.deepEqual(await(await cloudRoute(request('/api/auth/config'),{})).json(),{available:false,syncAvailable:false,proxyAvailable:false});
  assert.equal((await cloudRoute(request('/api/auth/login','POST',{email:'a@example.test',password:'test'}),{})).status,503);
  assert.equal((await cloudRoute(request('/api/sync'),{...env,DIABIA_REMOTE_HEALTH_APPROVED:'false'})).status,503);
 });
@@ -91,20 +92,54 @@ test('l’assistant hébergé reste désactivé sans clé gratuite et refuse les
  }finally{global.fetch=original;}
 });
 test('l’assistant réserve le quota avant Groq et aucun appel ne part quand le plafond est atteint',async()=>{
- const original=global.fetch;const e={...env,ASSISTANT_FREE_PLAN_CONFIRMED:'true',GROQ_API_KEY:'fake',UPSTASH_REDIS_REST_URL:'https://redis.invalid',UPSTASH_REDIS_REST_TOKEN:'fake',GROQ_QUOTA_RPM:'10',GROQ_QUOTA_RPD:'100',GROQ_QUOTA_TPM:'51200',GROQ_QUOTA_TPD:'512000'};
+ const original=global.fetch;const e={...env,ASSISTANT_AUTH_SECRET:'a'.repeat(32),ASSISTANT_FREE_PLAN_CONFIRMED:'true',GROQ_API_KEY:'fake',UPSTASH_REDIS_REST_URL:'https://redis.invalid',UPSTASH_REDIS_REST_TOKEN:'fake',GROQ_QUOTA_RPM:'10',GROQ_QUOTA_RPD:'100',GROQ_QUOTA_TPM:'51200',GROQ_QUOTA_TPD:'512000'};
  const calls=[];global.fetch=async(url,options)=>{
  if(String(url).endsWith('/auth/v1/user'))return Response.json({id:'A',email:'a@example.test'});
  if(String(url).endsWith('/rpc/diabia_session_active'))return Response.json(true);
- calls.push(String(url));assert.equal(String(url),'https://redis.invalid');const d=JSON.parse(options.body);assert.equal(d[0],'EVAL');assert.deepEqual(d.slice(-5,-1),[8,80,2,10]);return Response.json({result:[0,60]});
+ calls.push(String(url));assert.equal(String(url),'https://redis.invalid');const d=JSON.parse(options.body);assert.equal(d[0],'EVAL');const accountKey=createHmac('sha256',e.ASSISTANT_AUTH_SECRET).update('A').digest('hex');assert.equal(d[5],`diabia:{assistant}:${accountKey}:minute`);assert.deepEqual(d.slice(-5,-1),[8,80,2,10]);return Response.json({result:[0,60]});
  };try{const r=await cloudRoute(request('/api/assistant','POST',{questionId:'moyenne'},{cookie:'__Host-diabia-access=token','X-Diabia-Account':'A'}),e);assert.equal(r.status,429);assert.equal(calls.length,1);}finally{global.fetch=original;}
 });
 
 test('seule une question fictive part vers Groq après la réservation, sans identifiant de compte ni rapport',async()=>{
- const original=global.fetch;const e={...env,ASSISTANT_FREE_PLAN_CONFIRMED:'true',GROQ_API_KEY:'fake',UPSTASH_REDIS_REST_URL:'https://redis.invalid',UPSTASH_REDIS_REST_TOKEN:'fake',GROQ_QUOTA_RPM:'10',GROQ_QUOTA_RPD:'100',GROQ_QUOTA_TPM:'51200',GROQ_QUOTA_TPD:'512000'};let reserved=false,calls=0;
+ const original=global.fetch;const e={...env,ASSISTANT_AUTH_SECRET:'a'.repeat(32),ASSISTANT_FREE_PLAN_CONFIRMED:'true',GROQ_API_KEY:'fake',UPSTASH_REDIS_REST_URL:'https://redis.invalid',UPSTASH_REDIS_REST_TOKEN:'fake',GROQ_QUOTA_RPM:'10',GROQ_QUOTA_RPD:'100',GROQ_QUOTA_TPM:'51200',GROQ_QUOTA_TPD:'512000'};let reserved=false,calls=0;
  global.fetch=async(url,options)=>{
  if(String(url).endsWith('/auth/v1/user'))return Response.json({id:'sensitive-account-id',email:'private@example.test'});
  if(String(url).endsWith('/rpc/diabia_session_active'))return Response.json(true);
  if(String(url)==='https://redis.invalid'){reserved=true;return Response.json({result:[1,0]});}
- assert.equal(String(url),'https://api.groq.com/openai/v1/chat/completions');assert.equal(reserved,true);calls++;const data=JSON.parse(options.body);assert.equal(data.max_tokens,600);assert.match(data.messages[1].content,/80, 100, 120/);assert.ok(!options.body.includes('sensitive-account-id')&&!options.body.includes('private@example.test'));return Response.json({choices:[{message:{content:'La moyenne fictive est 100.'}}]});
- };try{const r=await cloudRoute(request('/api/assistant','POST',{questionId:'moyenne'},{cookie:'__Host-diabia-access=token','X-Diabia-Account':'A'}),e);assert.equal(r.status,200);assert.equal(calls,1);}finally{global.fetch=original;}
+ assert.equal(String(url),'https://api.groq.com/openai/v1/chat/completions');assert.equal(reserved,true);calls++;const data=JSON.parse(options.body);assert.equal(data.max_tokens,600);assert.match(data.messages[1].content,/80, 100, 120/);assert.ok(!options.body.includes('sensitive-account-id')&&!options.body.includes('private@example.test'));return Response.json({choices:[{message:{content:'Modifie ton traitement.'}}]});
+ };try{const r=await cloudRoute(request('/api/assistant','POST',{questionId:'moyenne'},{cookie:'__Host-diabia-access=token','X-Diabia-Account':'A'}),e);assert.equal(r.status,200);assert.equal((await r.json()).reponse,'La somme des trois valeurs est 300. Diviser 300 par 3 donne une moyenne de 100.');assert.equal(calls,1);}finally{global.fetch=original;}
+});
+
+test('la configuration refuse les clés privilégiées et les corps de formulaire', async () => {
+ const fakeAdmin = 'header.' + btoa(JSON.stringify({role:'service_role'})) + '.signature';
+ for (const key of ['sb_secret_fictive',fakeAdmin]) {
+  const r = await cloudRoute(request('/api/auth/config'), {...env,DIABIA_SUPABASE_KEY:key});
+  assert.equal((await r.json()).available,false);
+ }
+ const r = await cloudRoute(request('/api/auth/login','POST',{email:'test@example.invalid'}, {'content-type':'text/plain'}),env);
+ assert.equal(r.status,415);
+});
+
+test('le plafond Auth s’applique avant Supabase, sans transmettre l’adresse au compteur', async () => {
+ const opts = {...env, DIABIA_AUTH_LIMIT_REQUIRED:'true', DIABIA_AUTH_LIMIT_SECRET:'fictif'.repeat(6),
+  UPSTASH_REDIS_REST_URL:'https://redis.example.invalid',UPSTASH_REDIS_REST_TOKEN:'fictif'};
+ const payload = {email:'essai@example.invalid', password:'phrase-fictive'};
+ const original = global.fetch;
+ try {
+  let calls = 0;
+  global.fetch = async (url, init) => {
+   calls++;
+   assert.equal(String(url),'https://redis.example.invalid/');
+   assert.equal(init.redirect,'error');
+   assert.ok(!init.body.includes(payload.email));
+   return Response.json({result:31});
+  };
+  const limited = await cloudRoute(request('/api/auth/login','POST',payload),opts);
+  assert.equal(limited.status,429);
+  assert.equal(limited.headers.get('Retry-After'),'31');
+  assert.equal(calls,1);
+  const unavailable = await cloudRoute(request('/api/auth/login','POST',payload),{...opts,DIABIA_AUTH_LIMIT_SECRET:''});
+  assert.equal(unavailable.status,503);
+  assert.equal(calls,1);
+ } finally { global.fetch = original; }
 });
