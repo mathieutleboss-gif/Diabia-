@@ -47,3 +47,9 @@ do $$ begin
  assert not has_table_privilege(current_user,'diabia_snapshots','SELECT');
  assert not has_function_privilege(current_user,'diabia_sync_write(bigint,jsonb,boolean)','EXECUTE');
 end $$;
+
+set role authenticated;
+set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000002","session_id":"invalide"}';
+do $$ begin
+ assert not diabia_session_active(), 'Identifiant de session mal formé accepté';
+end $$;
