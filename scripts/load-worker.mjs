@@ -23,6 +23,7 @@ if (process.argv[2] === 'serve') {
   server.listen(0, '127.0.0.1', () => process.send(server.address().port));
   process.on('message', () => process.send(process.resourceUsage()));
 } else {
+  const staggered = process.argv.includes('--progressif');
   const child = fork(fileURLToPath(import.meta.url), ['serve'], {env:{}, silent:false});
   try {
     const [port] = await once(child,'message');
@@ -39,6 +40,7 @@ if (process.argv[2] === 'serve') {
       const start = performance.now();
       try {
         await Promise.all(Array.from({length:users}, async (_,index) => {
+          if (staggered) await new Promise(resolve => setTimeout(resolve, index * 2));
           for (const path of ['/api/session', index % 2 ? '/account/' : '/']) {
             const t = performance.now();
             try {
@@ -57,7 +59,7 @@ if (process.argv[2] === 'serve') {
       const after = await usage();
       times.sort((a,b)=>a-b);
       const quantile = q => Number(times[Math.ceil(times.length*q)-1].toFixed(1));
-      console.log(JSON.stringify({users,requests:times.length,errors,seconds:+(elapsed/1000).toFixed(2),
+      console.log(JSON.stringify({profile:staggered?'progressif':'rafale',users,requests:times.length,errors,seconds:+(elapsed/1000).toFixed(2),
         p50ms:quantile(.5),p95ms:quantile(.95),p99ms:quantile(.99),
         serverCpuPercent:Math.round((after.userCPUTime-before.userCPUTime+after.systemCPUTime-before.systemCPUTime)/(elapsed*10)),
         serverPeakMiB:Math.round(after.maxRSS/1024)}));

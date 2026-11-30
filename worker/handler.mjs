@@ -18,6 +18,15 @@ export async function sessionUtilisateur(request, env = {}) {
   return {id,email,name:name.slice(0,200)||email};
 }
 export function createHandler(assets) {
+ // Seules les pages HTML embarquées sont mises en cache. Les réponses de session restent privées.
+ const pages = new WeakMap();
+ function assetBytes(entry) {
+  const cached = pages.get(entry);
+  if (cached) return cached;
+  const bytes = Uint8Array.fromBase64 ? Uint8Array.fromBase64(entry.body) : Uint8Array.from(atob(entry.body), c => c.charCodeAt(0));
+  if (entry.type.startsWith("text/html")) pages.set(entry, bytes);
+  return bytes;
+ }
  return {async fetch(request,env={}) {
   const url=new URL(request.url);
   if(url.protocol!=="https:"){
@@ -52,7 +61,7 @@ export function createHandler(assets) {
   const route=path.endsWith("/")?`${path}index.html`:path;
   const entry=assets[route]||assets["/404.html"]||assets["/404/index.html"];
   if(!entry)return new Response("Page introuvable",{status:404});
-  const bytes=request.method==="HEAD" ? null : Uint8Array.fromBase64 ? Uint8Array.fromBase64(entry.body) : Uint8Array.from(atob(entry.body),c=>c.charCodeAt(0));
+  const bytes=request.method==="HEAD" ? null : assetBytes(entry);
   return new Response(bytes,{status:assets[route]?200:404,headers:{"Content-Type":entry.type,"Cache-Control":assets[route]&&route.startsWith("/_next/static/")?"public, max-age=31536000, immutable":"private, max-age=0, must-revalidate","X-Content-Type-Options":"nosniff","Referrer-Policy":"strict-origin-when-cross-origin","Permissions-Policy":"camera=(), microphone=(), geolocation=()","Content-Security-Policy":`default-src 'self'; script-src 'self' ${(entry.scriptHashes || []).join(" ")}; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`}});
  }
 }
