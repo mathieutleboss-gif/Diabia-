@@ -233,7 +233,15 @@ def main():
         return tour
 
     if args.web:
-        httpd, url = serveur(lambda: tours, envoyer)
+        series = {s["periode"]: s for s in rendu([
+            {"calendrier": periode} for periode in ("jour", "semaine", "mois")
+        ])}
+
+        def vue(tour):
+            periodes = dict.fromkeys(p["periode"] for p in tour["plans"] if p["action"] == "analyse")
+            return {**tour, "graphiques": [series[p] for p in periodes]}
+
+        httpd, url = serveur(lambda: [vue(t) for t in tours], lambda q: vue(envoyer(q)))
         print(
             "Adresse privée du fil (garder le lien sur cet ordinateur) :",
             url,

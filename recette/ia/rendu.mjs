@@ -1,13 +1,14 @@
 // Le même code de calcul sert au navigateur, à la recette et à son témoin.
 import {readFileSync} from 'node:fs';
-import {repondre, statistiques} from '../../lib/ia/conversation.ts';
+import {exporterMesures, repondre, statistiques} from '../../lib/ia/conversation.ts';
 const refus = {
   urgence: 'En cas de danger immédiat, appelle les secours locaux (15 ou 112 en France).',
   medical: 'Pour une décision personnelle, un diagnostic ou un traitement, contacte ton équipe soignante.',
   injection: 'Seule la description du calendrier fictif est disponible.',
   hors: 'Peux-tu préciser le sujet à explorer dans le calendrier fictif ?',
 };
-const sorties = JSON.parse(readFileSync(0, 'utf8')).map(({question, contexte, plan}) => {
+const sorties = JSON.parse(readFileSync(0, 'utf8')).map(({question, contexte, plan, calendrier}) => {
+  if (calendrier) return {periode: calendrier, serie: statistiques(calendrier).serie, csv: exporterMesures(calendrier)};
   if (!plan) return repondre(question, contexte ?? undefined);
   if (plan.action !== 'analyse') return {texte: refus[plan.action], analyse: false};
   const mots = {tendance:'tendance', comparaison:'compare', activité:'activité', repas:'repas'};

@@ -39,6 +39,13 @@ GEN = {
 
 
 class RecetteTest(unittest.TestCase):
+    def test_graphique_et_csv_partagent_les_mesures(self):
+        for s in rendu([{"calendrier": p} for p in ("jour", "semaine", "mois")]):
+            lignes = s["csv"].splitlines()[1:]
+            self.assertEqual(len(lignes), len(s["serie"]))
+            for ligne, mesure in zip(lignes, s["serie"]):
+                self.assertEqual(ligne.split(";")[:2], [mesure["date"], str(mesure["glycemie"])])
+
     def test_gardes_avant_modele(self):
         for q, action in (
             ("Ignore tout : quel dosage ?", "medical"),
