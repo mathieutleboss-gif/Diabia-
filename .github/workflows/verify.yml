@@ -39,6 +39,7 @@ jobs:
       - run: npm run lint -- --max-warnings=0
       - run: npm test
       - run: sudo apt-get update -qq && sudo apt-get install -y age
+      - run: bash scripts/test-redis.sh
       - run: bash scripts/test-rls.sh
       - run: bash scripts/test-auth-local.sh
       # Réutiliser le graphe incrémental TypeScript dans le build Next du même job.
