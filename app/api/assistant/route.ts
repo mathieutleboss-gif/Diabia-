@@ -1,6 +1,6 @@
 import reponsesDemo from '../../../lib/ia/reponses-demo.json';
 import { NextResponse } from "next/server";
-import { authenticatedUser, cloudConfig, DEMO_QUESTIONS, reserveQuota, SYSTEM } from "../../../lib/ia/cloud";
+import { authenticatedUser, cloudConfig, DEMO_QUESTIONS, reserveQuota, GENERATION, SYSTEM } from "../../../lib/ia/cloud";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "no-store" };
@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     const choix = reponsesDemo[body.questionId as keyof typeof reponsesDemo];
     const response = await fetch(config.endpoint, {
       method: "POST", headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: config.model, temperature: 0.1, max_tokens: 600, messages: [{ role: "system", content: SYSTEM + " Choisis exactement une formulation : " + JSON.stringify(choix) }, { role: "user", content: DEMO_QUESTIONS[body.questionId as keyof typeof DEMO_QUESTIONS] }] }),
+      body: JSON.stringify({ model: config.model, temperature: 0.1, max_tokens: GENERATION.sortie, messages: [{ role: "system", content: SYSTEM + GENERATION.instruction + JSON.stringify(choix) }, { role: "user", content: DEMO_QUESTIONS[body.questionId as keyof typeof DEMO_QUESTIONS] }] }),
       signal: AbortSignal.timeout(30_000), cache: "no-store", redirect: "error",
     });
     // Les échecs restent comptabilisés ; aucune relance automatique ni bascule payante.

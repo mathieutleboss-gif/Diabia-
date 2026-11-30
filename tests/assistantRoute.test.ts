@@ -36,9 +36,10 @@ test("la route assistant rejette une taille annoncée excessive", async () => {
   assert.equal(reponse.status, 413);
 });
 
+import reponsesDemo from "../lib/ia/reponses-demo.json";
 import { createHmac } from "node:crypto";
 import { GET } from "../app/api/assistant/route";
-import { authenticatedUser, cloudConfig, DEMO_QUESTIONS, RESERVED_TOKENS, SYSTEM } from "../lib/ia/cloud";
+import { authenticatedUser, cloudConfig, DEMO_QUESTIONS, GENERATION, RESERVED_TOKENS, SYSTEM } from "../lib/ia/cloud";
 
 function configure() {
   Object.assign(process.env, {
@@ -98,9 +99,9 @@ test("les tokens et la marge réduisent le plafond global", () => {
   configure();
   assert.equal(cloudConfig().rpm, 10);
   assert.equal(cloudConfig().rpd, 100);
-  for (const question of Object.values(DEMO_QUESTIONS)) {
+  for (const id of Object.keys(reponsesDemo) as (keyof typeof reponsesDemo)[]) {
     // Les octets UTF-8 fournissent une borne pessimiste pour ces prompts fixes.
-    assert.ok(Buffer.byteLength(SYSTEM + question) + 600 + 256 < RESERVED_TOKENS);
+    assert.ok(Buffer.byteLength(SYSTEM + GENERATION.instruction + JSON.stringify(reponsesDemo[id]) + DEMO_QUESTIONS[id]) + GENERATION.sortie + 256 < RESERVED_TOKENS);
   }
 });
 

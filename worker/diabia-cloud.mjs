@@ -67,8 +67,8 @@ function assistantConf(env){
  if((env.ASSISTANT_PROVIDER || 'groq') !== 'groq')throw Error('Fournisseur non validé');
  const positive=name=>{const n=Number(env[name]);if(!Number.isSafeInteger(n)||n<1)throw Error('Quota absent');return n;};
  if(env.ASSISTANT_FREE_PLAN_CONFIRMED!=='true'||!env.GROQ_API_KEY||!env.UPSTASH_REDIS_REST_TOKEN||!env.UPSTASH_REDIS_REST_URL?.startsWith('https://'))throw Error('Configuration absente');
- const rpm=Math.min(Math.max(1,Math.floor(positive('GROQ_QUOTA_RPM')*.8)),Math.floor(positive('GROQ_QUOTA_TPM')*.8/4096));
- const rpd=Math.min(Math.max(1,Math.floor(positive('GROQ_QUOTA_RPD')*.8)),Math.floor(positive('GROQ_QUOTA_TPD')*.8/4096));
+ const rpm=Math.min(Math.max(1,Math.floor(positive('GROQ_QUOTA_RPM')*.8)),Math.floor(positive('GROQ_QUOTA_TPM')*.8/politique.generation.reservation));
+ const rpd=Math.min(Math.max(1,Math.floor(positive('GROQ_QUOTA_RPD')*.8)),Math.floor(positive('GROQ_QUOTA_TPD')*.8/politique.generation.reservation));
  if(rpm<1||rpd<1)throw Error('Quota insuffisant');
  return {rpm,rpd,model:env.GROQ_MODEL || fournisseurs.groq.model};
 }
@@ -88,7 +88,7 @@ async function assistantRoute(request,c,env){
  const limit=await quota.json();if(limit.error||!Array.isArray(limit.result)||limit.result.length!==2||![0,1].includes(limit.result[0])||!Number.isFinite(limit.result[1]))return json({error:'Compteur invalide : aucun appel IA effectué.'},503,session.set);
  if(limit.result[0]===0){const r=json({error:'Limite de demandes atteinte. Réessaie plus tard.'},429,session.set);r.headers.set('Retry-After',String(Math.max(1,limit.result[1])));return r;}
  const choix=reponsesDemo[d.questionId];
- const r=await fetch(fournisseurs.groq.endpoint,{method:'POST',headers:{Authorization:'Bearer '+env.GROQ_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model:config.model,temperature:0.1,max_tokens:600,messages:[{role:'system',content:AI_SYSTEM+' Choisis exactement une formulation : '+JSON.stringify(choix)},{role:'user',content:AI_QUESTIONS[d.questionId]}]}),signal:AbortSignal.timeout(30000),cache:'no-store',redirect:'error'});
+ const r=await fetch(fournisseurs.groq.endpoint,{method:'POST',headers:{Authorization:'Bearer '+env.GROQ_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model:config.model,temperature:0.1,max_tokens:politique.generation.sortie,messages:[{role:'system',content:AI_SYSTEM+politique.generation.instruction+JSON.stringify(choix)},{role:'user',content:AI_QUESTIONS[d.questionId]}]}),signal:AbortSignal.timeout(30000),cache:'no-store',redirect:'error'});
  if(!r.ok){const result=json({error:r.status===429?'Quota fournisseur atteint.':'Fournisseur temporairement indisponible.'},r.status===429?429:502,session.set);if(r.status===429)result.headers.set('Retry-After','60');return result;}
  const data=await r.json(),answer=data.choices?.[0]?.message?.content;
  return typeof answer==='string'&&answer.trim()?json({reponse:choix.includes(answer.trim())?answer.trim():choix[1],mode:'demo'},200,session.set):json({error:'Réponse vide.'},502,session.set);

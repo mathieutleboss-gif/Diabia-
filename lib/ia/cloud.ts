@@ -4,7 +4,8 @@ import { createHmac, timingSafeEqual, randomUUID } from "node:crypto";
 
 export const DEMO_QUESTIONS = politique.questions;
 export const SYSTEM = politique.system;
-export const RESERVED_TOKENS = 4096;
+export const GENERATION = politique.generation;
+export const RESERVED_TOKENS = GENERATION.reservation;
 
 function positive(name: string): number {
   const value = Number(process.env[name]);

@@ -11,8 +11,10 @@ if (process.argv[2] === 'serve') {
   const secret = randomUUID();
   const server = http.createServer(async (req, res) => {
     try {
+      const user = req.headers["x-synthetic-user"];
+      if (typeof user !== "string" || !/^synthetic-[0-9]+$/.test(user)) { res.writeHead(400).end(); return; }
       const response = await app.fetch(new Request('https://localhost' + req.url, {
-        headers: {'X-Diabia-Proxy-Secret':secret,'oai-authenticated-user-id':'synthetic', 'oai-authenticated-user-email':'synthetic@example.test'}
+        headers: {'X-Diabia-Proxy-Secret':secret,'oai-authenticated-user-id':user, 'oai-authenticated-user-email':user+'@example.test'}
       }), {DIABIA_PROXY_SECRET:secret});
       res.writeHead(response.status, Object.fromEntries(response.headers));
       res.end(Buffer.from(await response.arrayBuffer()));
@@ -41,7 +43,7 @@ if (process.argv[2] === 'serve') {
             const t = performance.now();
             try {
               await new Promise((resolve,reject) => {
-                const request = http.get({host:'127.0.0.1', port, path, agent, signal:AbortSignal.timeout(30000)}, response => {
+                const request = http.get({host:'127.0.0.1', port, path, agent, headers:{"x-synthetic-user":"synthetic-"+index}, signal:AbortSignal.timeout(30000)}, response => {
                   response.on('error',reject).on('end', () => response.statusCode === 200 ? resolve() : reject(Error())).resume();
                 });
                 request.on('error',reject);
