@@ -66,7 +66,7 @@ const {questions:AI_QUESTIONS,system:AI_SYSTEM,quota:AI_QUOTA_SCRIPT}=politique;
 function assistantConf(env){
  if((env.ASSISTANT_PROVIDER || 'groq') !== 'groq')throw Error('Fournisseur non validé');
  const positive=name=>{const n=Number(env[name]);if(!Number.isSafeInteger(n)||n<1)throw Error('Quota absent');return n;};
- if(env.ASSISTANT_FREE_PLAN_CONFIRMED!=='true'||!env.GROQ_API_KEY||!env.UPSTASH_REDIS_REST_TOKEN||!env.UPSTASH_REDIS_REST_URL?.startsWith('https://'))throw Error('Configuration absente');
+ if(typeof env.ASSISTANT_AUTH_SECRET!=='string'||env.ASSISTANT_AUTH_SECRET.length<32||env.ASSISTANT_FREE_PLAN_CONFIRMED!=='true'||!env.GROQ_API_KEY||!env.UPSTASH_REDIS_REST_TOKEN||!env.UPSTASH_REDIS_REST_URL?.startsWith('https://'))throw Error('Configuration absente');
  const rpm=Math.min(Math.max(1,Math.floor(positive('GROQ_QUOTA_RPM')*.8)),Math.floor(positive('GROQ_QUOTA_TPM')*.8/politique.generation.reservation));
  const rpd=Math.min(Math.max(1,Math.floor(positive('GROQ_QUOTA_RPD')*.8)),Math.floor(positive('GROQ_QUOTA_TPD')*.8/politique.generation.reservation));
  if(rpm<1||rpd<1)throw Error('Quota insuffisant');
@@ -80,7 +80,10 @@ async function assistantRoute(request,c,env){
  if(Object.keys(d).length!==1||typeof d.questionId!=='string'||!Object.hasOwn(AI_QUESTIONS,d.questionId))return json({error:'Seules les questions fixes fictives sont acceptées. Aucun rapport ou donnée personnelle.'},400);
  if(!config)return json({error:'Assistant désactivé : clé gratuite et quotas non configurés.'},503);
  const session=await identity(request,c);if(!session)return json({error:'Connexion Diabia requise.'},401,clear());
- const hashed=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(session.user.id)))).map(v=>v.toString(16).padStart(2,'0')).join('');
+ const encoder=new TextEncoder();
+ const key=await crypto.subtle.importKey('raw',encoder.encode(env.ASSISTANT_AUTH_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ const accountDigest=await crypto.subtle.sign('HMAC',key,encoder.encode(session.user.id));
+ const hashed=Array.from(new Uint8Array(accountDigest),v=>v.toString(16).padStart(2,'0')).join('');
  const prefix='diabia:{assistant}:';
  const keys=[prefix+'global:minute',prefix+'global:day',prefix+hashed+':minute',prefix+hashed+':day'];
  const quota=await fetch(env.UPSTASH_REDIS_REST_URL,{method:'POST',headers:{Authorization:'Bearer '+env.UPSTASH_REDIS_REST_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(['EVAL',AI_QUOTA_SCRIPT,'4',...keys,config.rpm,config.rpd,2,10,crypto.randomUUID()]),signal:AbortSignal.timeout(5000),cache:'no-store',redirect:'error'});

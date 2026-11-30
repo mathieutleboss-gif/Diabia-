@@ -1,3 +1,4 @@
+import {createHmac} from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cloudRoute} from '../worker/diabia-cloud.mjs';
@@ -91,16 +92,16 @@ test('l’assistant hébergé reste désactivé sans clé gratuite et refuse les
  }finally{global.fetch=original;}
 });
 test('l’assistant réserve le quota avant Groq et aucun appel ne part quand le plafond est atteint',async()=>{
- const original=global.fetch;const e={...env,ASSISTANT_FREE_PLAN_CONFIRMED:'true',GROQ_API_KEY:'fake',UPSTASH_REDIS_REST_URL:'https://redis.invalid',UPSTASH_REDIS_REST_TOKEN:'fake',GROQ_QUOTA_RPM:'10',GROQ_QUOTA_RPD:'100',GROQ_QUOTA_TPM:'51200',GROQ_QUOTA_TPD:'512000'};
+ const original=global.fetch;const e={...env,ASSISTANT_AUTH_SECRET:'a'.repeat(32),ASSISTANT_FREE_PLAN_CONFIRMED:'true',GROQ_API_KEY:'fake',UPSTASH_REDIS_REST_URL:'https://redis.invalid',UPSTASH_REDIS_REST_TOKEN:'fake',GROQ_QUOTA_RPM:'10',GROQ_QUOTA_RPD:'100',GROQ_QUOTA_TPM:'51200',GROQ_QUOTA_TPD:'512000'};
  const calls=[];global.fetch=async(url,options)=>{
  if(String(url).endsWith('/auth/v1/user'))return Response.json({id:'A',email:'a@example.test'});
  if(String(url).endsWith('/rpc/diabia_session_active'))return Response.json(true);
- calls.push(String(url));assert.equal(String(url),'https://redis.invalid');const d=JSON.parse(options.body);assert.equal(d[0],'EVAL');assert.deepEqual(d.slice(-5,-1),[8,80,2,10]);return Response.json({result:[0,60]});
+ calls.push(String(url));assert.equal(String(url),'https://redis.invalid');const d=JSON.parse(options.body);assert.equal(d[0],'EVAL');const accountKey=createHmac('sha256',e.ASSISTANT_AUTH_SECRET).update('A').digest('hex');assert.equal(d[5],`diabia:{assistant}:${accountKey}:minute`);assert.deepEqual(d.slice(-5,-1),[8,80,2,10]);return Response.json({result:[0,60]});
  };try{const r=await cloudRoute(request('/api/assistant','POST',{questionId:'moyenne'},{cookie:'__Host-diabia-access=token','X-Diabia-Account':'A'}),e);assert.equal(r.status,429);assert.equal(calls.length,1);}finally{global.fetch=original;}
 });
 
 test('seule une question fictive part vers Groq après la réservation, sans identifiant de compte ni rapport',async()=>{
- const original=global.fetch;const e={...env,ASSISTANT_FREE_PLAN_CONFIRMED:'true',GROQ_API_KEY:'fake',UPSTASH_REDIS_REST_URL:'https://redis.invalid',UPSTASH_REDIS_REST_TOKEN:'fake',GROQ_QUOTA_RPM:'10',GROQ_QUOTA_RPD:'100',GROQ_QUOTA_TPM:'51200',GROQ_QUOTA_TPD:'512000'};let reserved=false,calls=0;
+ const original=global.fetch;const e={...env,ASSISTANT_AUTH_SECRET:'a'.repeat(32),ASSISTANT_FREE_PLAN_CONFIRMED:'true',GROQ_API_KEY:'fake',UPSTASH_REDIS_REST_URL:'https://redis.invalid',UPSTASH_REDIS_REST_TOKEN:'fake',GROQ_QUOTA_RPM:'10',GROQ_QUOTA_RPD:'100',GROQ_QUOTA_TPM:'51200',GROQ_QUOTA_TPD:'512000'};let reserved=false,calls=0;
  global.fetch=async(url,options)=>{
  if(String(url).endsWith('/auth/v1/user'))return Response.json({id:'sensitive-account-id',email:'private@example.test'});
  if(String(url).endsWith('/rpc/diabia_session_active'))return Response.json(true);
